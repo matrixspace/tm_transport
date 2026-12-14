@@ -116,20 +116,30 @@ namespace dev::cd606::tm::transport::rabbitmq
         }
 
         struct EnvelopeGuard {
+            enum class Disposition { Requeue, Discard, Settled };
             amqp_envelope_t *envelope;
-            bool settled = false;
             amqp_connection_state_t connection;
+            Disposition disposition = Disposition::Requeue;
             ~EnvelopeGuard()
             {
-                if (!settled)
-                    amqp_basic_reject(connection, 1, envelope->delivery_tag, false);
+                if (disposition != Disposition::Settled)
+                    amqp_basic_reject(connection, 1, envelope->delivery_tag, disposition == Disposition::Requeue);
                 amqp_destroy_envelope(envelope);
             }
-            void ack()
+            void processing()
             {
-                if (amqp_basic_ack(connection, 1, envelope->delivery_tag, false) != AMQP_STATUS_OK)
+                // Explicit filters and callback exceptions discard poison data.
+                disposition = Disposition::Discard;
+            }
+            void ack(std::atomic<bool> &running)
+            {
+                // An ACK failure is uncertain. Close the connection without
+                // issuing a contradictory reject for the same delivery.
+                disposition = Disposition::Settled;
+                if (amqp_basic_ack(connection, 1, envelope->delivery_tag, false) != AMQP_STATUS_OK) {
+                    running = false;
                     throw RabbitMQComponentException("RabbitMQ acknowledgement failed");
-                settled = true;
+                }
             }
         };
         static bool hasDelivery(amqp_rpc_reply_t const &r, std::atomic<bool> &running)
@@ -177,8 +187,9 @@ namespace dev::cd606::tm::transport::rabbitmq
                         struct timeval tv{1, 0};
                         res = amqp_consume_message(connection_, &envelop, &tv, 0);
                         if (hasDelivery(res, running_)) {
-                            EnvelopeGuard guard{&envelop, false, connection_};
+                            EnvelopeGuard guard{&envelop, connection_};
                             if (running_) {
+                                guard.processing();
                                 if (wireToUserHook_) {
                                     auto b = (wireToUserHook_->hook)(basic::ByteDataView{std::string_view((char const *)envelop.message.body.bytes, envelop.message.body.len)});
                                     if (!b)
@@ -189,9 +200,8 @@ namespace dev::cd606::tm::transport::rabbitmq
                                         {std::string((char const *)envelop.routing_key.bytes, envelop.routing_key.len),
                                          std::string((char const *)envelop.message.body.bytes, envelop.message.body.len)});
                                 }
+                                guard.ack(running_);
                             }
-                            if (running_)
-                                guard.ack();
                         }
                     } catch (std::exception &ex) {
                         handleConsumerException(exceptionPolicy_, "exchange subscription client", ex, running_);
@@ -244,6 +254,14 @@ namespace dev::cd606::tm::transport::rabbitmq
                 }
                 th_ = std::thread(&OneExchangeSubscriptionConnection::run, this);
                 constructionGuard.release();
+            }
+            bool onWorkerThread() const
+            {
+                return th_.get_id() == std::this_thread::get_id();
+            }
+            void wait()
+            {
+                if (th_.joinable()) th_.join();
             }
             bool finished() const
             {
@@ -352,13 +370,18 @@ namespace dev::cd606::tm::transport::rabbitmq
         class OneRPCQueueClientConnection {
         private:
             amqp_connection_state_t connection_;
+            ConnectionLocator locator_;
             std::string rpcQueue_, localQueue_;
             struct OneClientInfo {
                 std::function<void(bool, basic::ByteDataWithID &&)> callback_;
                 std::optional<WireToUserHook> wireToUserHook_;
+                std::recursive_mutex callbackMutex_;
+                bool active_ = true;
+                OneClientInfo(std::function<void(bool, basic::ByteDataWithID &&)> callback, std::optional<WireToUserHook> hook)
+                    : callback_(std::move(callback)), wireToUserHook_(std::move(hook)) {}
             };
             uint32_t clientCounter_;
-            std::unordered_map<uint32_t, OneClientInfo> clients_;
+            std::unordered_map<uint32_t, std::shared_ptr<OneClientInfo>> clients_;
             std::unordered_map<uint32_t, std::unordered_set<std::string>> clientToIDMap_;
             std::unordered_map<std::string, uint32_t> idToClientMap_;
             std::mutex clientsMutex_;
@@ -381,13 +404,14 @@ namespace dev::cd606::tm::transport::rabbitmq
                         struct timeval tv{1, 0};
                         res = amqp_consume_message(connection_, &envelop, &tv, 0);
                         if (hasDelivery(res, running_)) {
-                            EnvelopeGuard guard{&envelop, false, connection_};
+                            EnvelopeGuard guard{&envelop, connection_};
                             if (running_) {
+                                guard.processing();
                                 std::string corrID{(char *)envelop.message.properties.correlation_id.bytes, envelop.message.properties.correlation_id.len};
                                 bool isFinal =
                                     (((envelop.message.properties._flags & AMQP_BASIC_CONTENT_TYPE_FLAG) != 0) &&
                                      (std::string_view((char *)envelop.message.properties.content_type.bytes, envelop.message.properties.content_type.len) == "final"));
-                                std::optional<OneClientInfo> client;
+                                std::shared_ptr<OneClientInfo> client;
                                 {
                                     std::lock_guard<std::mutex> lock(clientsMutex_);
                                     auto route = idToClientMap_.find(corrID);
@@ -402,6 +426,8 @@ namespace dev::cd606::tm::transport::rabbitmq
                                     }
                                 }
                                 if (client) {
+                                    std::lock_guard<std::recursive_mutex> callbackLock(client->callbackMutex_);
+                                    if (!client->active_) continue;
                                     if (client->wireToUserHook_) {
                                         auto d = client->wireToUserHook_->hook(
                                             basic::ByteDataView{std::string_view(static_cast<char *>(envelop.message.body.bytes), envelop.message.body.len)});
@@ -412,9 +438,8 @@ namespace dev::cd606::tm::transport::rabbitmq
                                     } else
                                         client->callback_(isFinal, {corrID, std::string(static_cast<char *>(envelop.message.body.bytes), envelop.message.body.len)});
                                 }
+                                guard.ack(running_);
                             }
-                            if (running_)
-                                guard.ack();
                         }
                     } catch (std::exception const &ex) {
                         handleConsumerException(exceptionPolicy_, "RPC queue client", ex, running_);
@@ -429,6 +454,7 @@ namespace dev::cd606::tm::transport::rabbitmq
                 OnePublishingConnection *publishing,
                 TLSClientConfigurationComponent const *config)
                 : connection_(createConnection(l, config))
+                , locator_(l)
                 , rpcQueue_(l.identifier())
                 , localQueue_("")
                 , clientCounter_(0)
@@ -455,6 +481,15 @@ namespace dev::cd606::tm::transport::rabbitmq
                 th_ = std::thread(&OneRPCQueueClientConnection::run, this);
                 constructionGuard.release();
             }
+            ConnectionLocator const &connectionLocator() const { return locator_; }
+            bool onWorkerThread() const
+            {
+                return th_.get_id() == std::this_thread::get_id();
+            }
+            void wait()
+            {
+                if (th_.joinable()) th_.join();
+            }
             bool finished() const
             {
                 return finished_;
@@ -476,10 +511,10 @@ namespace dev::cd606::tm::transport::rabbitmq
             uint32_t addClient(std::function<void(bool, basic::ByteDataWithID &&)> callback, std::optional<WireToUserHook> wireToUserHook)
             {
                 std::lock_guard<std::mutex> _(clientsMutex_);
-                clients_[++clientCounter_] = {callback, wireToUserHook};
+                clients_[++clientCounter_] = std::make_shared<OneClientInfo>(callback, wireToUserHook);
                 return clientCounter_;
             }
-            std::size_t removeClient(uint32_t clientNumber)
+            std::function<void()> removeClient(uint32_t clientNumber, bool &empty)
             {
                 std::lock_guard<std::mutex> _(clientsMutex_);
                 auto iter = clientToIDMap_.find(clientNumber);
@@ -489,8 +524,16 @@ namespace dev::cd606::tm::transport::rabbitmq
                     }
                     clientToIDMap_.erase(iter);
                 }
+                auto found = clients_.find(clientNumber);
+                auto client = found == clients_.end() ? nullptr : found->second;
                 clients_.erase(clientNumber);
-                return clients_.size();
+                empty = clients_.empty();
+                return [client] {
+                    if (client) {
+                        std::lock_guard<std::recursive_mutex> callbackLock(client->callbackMutex_);
+                        client->active_ = false;
+                    }
+                };
             }
             void sendRequest(uint32_t clientNumber, basic::ByteDataWithID &&data)
             {
@@ -540,7 +583,15 @@ namespace dev::cd606::tm::transport::rabbitmq
             std::string rpcQueue_;
             std::function<void(basic::ByteDataWithID &&)> callback_;
             std::optional<WireToUserHook> wireToUserHook_;
-            std::unordered_map<std::string, std::string> replyQueueMap_;
+            struct ReplyRoute { std::string queue; };
+            using Route = std::shared_ptr<ReplyRoute>;
+            std::unordered_map<std::string, Route> replyQueueMap_;
+            void eraseRoute(std::string const &id, Route const &route)
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                auto found = replyQueueMap_.find(id);
+                if (found != replyQueueMap_.end() && found->second == route) replyQueueMap_.erase(found);
+            }
             std::thread th_;
             std::mutex mutex_;
             std::atomic<bool> running_;
@@ -559,29 +610,33 @@ namespace dev::cd606::tm::transport::rabbitmq
                         struct timeval tv{1, 0};
                         res = amqp_consume_message(connection_, &envelop, &tv, 0);
                         if (hasDelivery(res, running_)) {
-                            EnvelopeGuard guard{&envelop, false, connection_};
+                            EnvelopeGuard guard{&envelop, connection_};
 
                             if (running_) {
-                                std::string corrID{(char *)envelop.message.properties.correlation_id.bytes, envelop.message.properties.correlation_id.len};
-                                {
-                                    std::lock_guard<std::mutex> _(mutex_);
-                                    replyQueueMap_[corrID] = std::string{(char *)envelop.message.properties.reply_to.bytes, envelop.message.properties.reply_to.len};
-                                }
+                                guard.processing();
+                                std::string corrID{static_cast<char *>(envelop.message.properties.correlation_id.bytes), envelop.message.properties.correlation_id.len};
+                                std::string content;
                                 if (wireToUserHook_) {
-                                    auto d = (wireToUserHook_->hook)(basic::ByteDataView{std::string_view((char *)envelop.message.body.bytes, envelop.message.body.len)});
-                                    if (d) {
-                                        callback_({corrID, std::move(d->content)});
-                                    } else {
-                                        std::lock_guard<std::mutex> lock(mutex_);
-                                        replyQueueMap_.erase(corrID);
-                                        continue;
-                                    }
+                                    auto decoded = wireToUserHook_->hook(basic::ByteDataView{std::string_view(static_cast<char *>(envelop.message.body.bytes), envelop.message.body.len)});
+                                    if (!decoded) continue;
+                                    content = std::move(decoded->content);
                                 } else {
-                                    callback_({corrID, std::string((char *)envelop.message.body.bytes, envelop.message.body.len)});
+                                    content = std::string(static_cast<char *>(envelop.message.body.bytes), envelop.message.body.len);
                                 }
+                                auto route = std::make_shared<ReplyRoute>(ReplyRoute{
+                                    std::string(static_cast<char *>(envelop.message.properties.reply_to.bytes), envelop.message.properties.reply_to.len)});
+                                {
+                                    std::lock_guard<std::mutex> lock(mutex_);
+                                    replyQueueMap_[corrID] = route;
+                                }
+                                try {
+                                    callback_({corrID, std::move(content)});
+                                } catch (...) {
+                                    eraseRoute(corrID, route);
+                                    throw;
+                                }
+                                guard.ack(running_);
                             }
-                            if (running_)
-                                guard.ack();
                         }
                     } catch (std::exception &ex) {
                         handleConsumerException(exceptionPolicy_, "RPC queue server", ex, running_);
@@ -658,14 +713,14 @@ namespace dev::cd606::tm::transport::rabbitmq
             }
             void sendReply(bool isFinal, basic::ByteDataWithID &&data)
             {
-                std::string replyQueue;
+                Route route;
                 {
                     std::lock_guard<std::mutex> _(mutex_);
                     auto iter = replyQueueMap_.find(data.id);
                     if (iter == replyQueueMap_.end()) {
                         return;
                     }
-                    replyQueue = iter->second;
+                    route = iter->second;
                 }
                 amqp_basic_properties_t props;
                 if (isFinal) {
@@ -679,10 +734,8 @@ namespace dev::cd606::tm::transport::rabbitmq
                 if (isFinal) {
                     props.content_type = amqp_cstring_bytes("final");
                 }
-                if (publishing_->publishOnQueue(replyQueue, &props, data.content) && isFinal) {
-                    std::lock_guard<std::mutex> lock(mutex_);
-                    replyQueueMap_.erase(data.id);
-                }
+                if (publishing_->publishOnQueue(route->queue, &props, data.content) && isFinal)
+                    eraseRoute(data.id, route);
             }
             std::thread::native_handle_type getThreadHandle()
             {
@@ -720,16 +773,17 @@ namespace dev::cd606::tm::transport::rabbitmq
         }
         OnePublishingConnection *publishingConnectionNoLock(ConnectionLocator const &l, TLSClientConfigurationComponent const *config)
         {
-            auto basicPortion = l.copyOfBasicPortionWithProperties();
+            // Only vhost is a locator property consumed by createConnection.
+            // TLS selection uses host/port through the configuration component.
+            auto basicPortion = l.copyOfBasicPortionWithoutProperties().addProperty("vhost", l.query("vhost", "/"));
             auto iter = publishingConnections_.find(basicPortion);
             if (iter == publishingConnections_.end()) {
                 iter = publishingConnections_.insert({basicPortion, std::make_unique<OnePublishingConnection>(exceptionPolicy_, basicPortion, config)}).first;
             }
             return iter->second.get();
         }
-        std::shared_ptr<OneRPCQueueClientConnection> createRpcQueueClientConnection(ConnectionLocator const &l, TLSClientConfigurationComponent const *config)
+        std::shared_ptr<OneRPCQueueClientConnection> createRpcQueueClientConnectionNoLock(ConnectionLocator const &l, TLSClientConfigurationComponent const *config)
         {
-            std::lock_guard<std::mutex> _(mutex_);
             reap();
             auto iter = rpcQueueClientConnections_.find(l);
             if (iter == rpcQueueClientConnections_.end()) {
@@ -787,13 +841,20 @@ namespace dev::cd606::tm::transport::rabbitmq
         }
         void removeExchangeSubscriptionClient(uint32_t id)
         {
-            std::lock_guard<std::mutex> _(mutex_);
-            auto it = exchangeSubscriptionConnections_.find(id);
-            if (it != exchangeSubscriptionConnections_.end()) {
-                it->second->stop();
-                retiredSubscriptions_.push_back(std::move(it->second));
-                exchangeSubscriptionConnections_.erase(it);
+            std::unique_ptr<OneExchangeSubscriptionConnection> connection;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                auto found = exchangeSubscriptionConnections_.find(id);
+                if (found == exchangeSubscriptionConnections_.end()) return;
+                connection = std::move(found->second);
+                exchangeSubscriptionConnections_.erase(found);
+                connection->stop();
+                if (connection->onWorkerThread()) {
+                    retiredSubscriptions_.push_back(std::move(connection));
+                    return;
+                }
             }
+            connection->wait();
         }
         std::function<void(basic::ByteDataWithTopic &&)>
         getExchangePublisher(ConnectionLocator const &locator, std::optional<UserToWireHook> userToWireHook, TLSClientConfigurationComponent const *config)
@@ -824,8 +885,13 @@ namespace dev::cd606::tm::transport::rabbitmq
             } else {
                 wireToUserHook = std::nullopt;
             }
-            auto conn = createRpcQueueClientConnection(locator, config);
-            auto clientNum = conn->addClient(client, wireToUserHook);
+            std::shared_ptr<OneRPCQueueClientConnection> conn;
+            uint32_t clientNum;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                conn = createRpcQueueClientConnectionNoLock(locator, config);
+                clientNum = conn->addClient(client, wireToUserHook);
+            }
             if (clientNumberOutput) {
                 *clientNumberOutput = clientNum;
             }
@@ -849,15 +915,23 @@ namespace dev::cd606::tm::transport::rabbitmq
         }
         void removeRPCQueueClient(ConnectionLocator const &locator, uint32_t clientNumber)
         {
-            std::lock_guard<std::mutex> _(mutex_);
-            auto iter = rpcQueueClientConnections_.find(locator);
-            if (iter != rpcQueueClientConnections_.end()) {
-                if (iter->second->removeClient(clientNumber) == 0) {
-                    iter->second->stop();
-                    retiredClients_.push_back(std::move(iter->second));
-                    rpcQueueClientConnections_.erase(iter);
+            std::shared_ptr<OneRPCQueueClientConnection> connection;
+            std::function<void()> waitForCallback;
+            bool empty = false;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                auto found = rpcQueueClientConnections_.find(locator);
+                if (found == rpcQueueClientConnections_.end()) return;
+                connection = found->second;
+                waitForCallback = connection->removeClient(clientNumber, empty);
+                if (empty) {
+                    connection->stop();
+                    rpcQueueClientConnections_.erase(found);
+                    if (connection->onWorkerThread()) retiredClients_.push_back(connection);
                 }
             }
+            waitForCallback();
+            if (empty && !connection->onWorkerThread()) connection->wait();
         }
         std::function<void(bool, basic::ByteDataWithID &&)> setRPCQueueServer(
             ConnectionLocator const &locator,
@@ -886,6 +960,14 @@ namespace dev::cd606::tm::transport::rabbitmq
         {
             std::unordered_map<ConnectionLocator, std::thread::native_handle_type> retVal;
             std::lock_guard<std::mutex> _(mutex_);
+            // Self-removal must finish on the worker itself. Keep these workers
+            // visible until cleanup completes; active entries take precedence.
+            for (auto &item : retiredSubscriptions_) {
+                if (!item->finished()) retVal[item->connectionLocator()] = item->getThreadHandle();
+            }
+            for (auto &item : retiredClients_) {
+                if (!item->finished()) retVal[item->connectionLocator()] = item->getThreadHandle();
+            }
             for (auto &item : exchangeSubscriptionConnections_) {
                 retVal[item.second->connectionLocator()] = item.second->getThreadHandle();
             }

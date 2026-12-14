@@ -21,6 +21,8 @@ int main(int argc, char **argv)
         std::mutex mutex;
         std::condition_variable cv;
         std::atomic<int> broadcasts{0}, replies{0};
+        std::function<void(bool, basic::ByteDataWithID &&)> reply;
+        std::function<void(basic::ByteDataWithID &&)> request;
         C subscriber, publisher, server, client;
         auto sub = subscriber.rabbitmq_addExchangeSubscriptionClient(locator("amq.topic[durable=true]"), prefix + ".#", [&](basic::ByteDataWithTopic &&d) {
             require(d.content == std::string("a\0b", 3), "broadcast payload corrupt");
@@ -35,10 +37,9 @@ int main(int argc, char **argv)
             std::unique_lock<std::mutex> lock(mutex);
             require(cv.wait_for(lock, std::chrono::seconds(10), [&] { return broadcasts == count; }), "broadcast timeout");
         }
-        std::function<void(bool, basic::ByteDataWithID &&)> reply;
         reply = server.rabbitmq_setRPCQueueServer(locator(prefix + ".rpc"), [&](basic::ByteDataWithID &&d) { reply(true, std::move(d)); });
         uint32_t number;
-        auto request = client.rabbitmq_setRPCQueueClient(
+        request = client.rabbitmq_setRPCQueueClient(
             locator(prefix + ".rpc"),
             [&](bool final, basic::ByteDataWithID &&d) {
                 require(final && d.content == "hello", "RPC payload or final corrupt");

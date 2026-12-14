@@ -139,3 +139,27 @@ ACK 仅表示交入数据流。发布成功仅表示本地发送未报错，不�
 - [TTL结果](broadcast-ttl/TTL.json)、[功能结果](broadcast-ttl/FUNCTIONAL.json)、[失败注入](broadcast-ttl/FAILURES.json)、[短压测](broadcast-ttl/QUICK.json)归档。Python语法及git diff --check通过。本次未重跑10/20分钟完整压力测试，历史报告不改写为新TTL模式结果。
 - 使用说明和可复现命令在test/rabbitmq_test/README.md“Broadcast message TTL”；官方语义：https://www.rabbitmq.com/docs/ttl 。参考仓库待整体任务验证/推送流程后同步，本次在tm_transport头文件和测试README提供最新配置说明。
 - 本轮代码、测试和记录一起提交；分支fix/20261214-rabbitmq-reliability，提交通过git log -1 --grep='fix: make RabbitMQ broadcast TTL configurable'查找，避免为记录自引用hash额外拆分提交。
+
+## 代码评审（2026-12-14）
+- 用户要求用 `/code-review high` 评审当前分支提交，评审前先阅读本任务记录；评审对象为 `fix/20261214-rabbitmq-reliability` 的 `83d4419`、`22942ba`。
+- 共 7 项发现：5 项组件代码、2 项测试代码，均未修复。高严重度两项为消费端移除不等待线程退出（回调可能 use-after-free）和未交付消息被 `reject(requeue=false)` 丢弃；其余为 RPC 路由删除竞态、异常路径路由表泄漏、发布连接缓存被 `ttl_ms` 分裂，以及两处测试回调对象先于组件析构。
+- 评审结论来自代码阅读与行号核对；现有功能回归、失败注入和 10/20 分钟压测没有覆盖这些窗口，未构造复现用例。逐项触发路径、修复方向与顺序见 [code-review.md](code-review.md)。
+- 本任务状态仍为进行中；上述问题修复并验证前，不将本次修复视为可合并。
+
+## 评审问题修复开始
+- 用户要求解决code-review.md的F1–F7，基于当前未提交评审记录追加，保留原内容。
+- F1恢复普通移除的同步语义，锁外等待；自身回调移除不等待自身，保留退出回收。共享RPC连接也等待被移除客户端正在执行的回调。
+- F2采用明确结算状态：未交付关闭竞态requeue=true；已进入hook/回调的坏消息仍按既有防毒消息约定不重投并记录；ACK发送失败关闭连接且不追加reject。不承诺exclusive队列关闭后可保留消息。
+- F3/F4以每次请求的独立路由对象区分同id代次，成功final或异常清理仅删除对应代次；hook成功后再登记。
+- F5发布连接key只保留host/port/user/password/vhost；TLS仍由host/port对应的配置组件决定。F6/F7先声明回调对象、后声明组件。
+- 将新增确定性竞态/结算回归及真实broker资源检查，之后运行既有功能、TTL、发布失败及短压测。
+
+### 评审F1–F7修复与验证完成（2026-12-14）
+- 普通外部remove在组件锁外等待；共享RPC客户端以独立回调gate等待，最后一个等待线程，自身移除不自等待。普通/typed importer control stop去掉detached线程，在释放自身mutex后同步remove。退休线程完成前纳入诊断。
+- guard显式区分未交付requeue、处理坏消息discard、ACK已尝试；成功回调在stop后仍ACK，ACK失败关闭连接且不再reject。保留已有hook/回调异常不重投策略，避免Ignore毒消息循环。
+- RPC路由使用每请求独立代次对象，final成功/异常清理均比较代次；hook成功后登记，callback异常清理，不误删新请求。发布连接只按连接字段/vhost缓存，TTL不再分裂连接。
+- 两处测试先声明回调对象后声明组件，修复析构顺序。保留用户未提交评审文档及README/INDEX改动，报告附加修复结论并更正F1连接关闭的原推断，原评审文字按“评审时”保存。
+- release相关9个目标构建通过；新评审回归普通/ASan+UBSan、功能普通/sanitized、TTL、发布失败、短压测普通/sanitized共8项全部通过，sanitizer启用leak检测且stderr无诊断。配置为本机3.13.7 / guest，管理凭据通过环境传入。
+- 定点覆盖：阻塞回调下外部移除、共享RPC剩余客户端、回调重入、raw/typed importer stop、订阅/RPC自身移除、暂停consume后的关闭竞态、ACK失败、同回复队列的同id代次替换、24个失败路由、100个TTL连接身份。
+- [逐项修复与限制](code-review.md#修复结果与验证2026-12-14)、[原始结果](review-fixes/)；本轮未重跑10/20分钟完整压测，未认定原任务所有其他未覆盖场景已穷尽。
+- 本轮代码/测试/评审记录同一提交，分支fix/20261214-rabbitmq-reliability；提交通过git log -1 --grep='fix: address RabbitMQ reliability review findings'查找。

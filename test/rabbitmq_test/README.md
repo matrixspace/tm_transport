@@ -161,3 +161,35 @@ normalization, maximum/invalid values, and independent queue-level TTL. It does
 not use a slow callback as evidence of waiting in the broker, since messages may
 already have been prefetched into the client. All test queues are exclusive and
 removed when their connections close.
+
+## Code review regressions
+
+On Linux build `test/rabbitmq_test/rabbitmq_review_test` and run:
+
+```
+python3 test/rabbitmq_test/run_tests.py builddir_release/test/rabbitmq_test/rabbitmq_review_test --review
+```
+
+The runner uses a unique prefix and cleans the four named RPC queues. Linker
+wrappers pause actual deliveries/publications and inject an ACK send failure;
+all other operations use the real local guest broker. Cases cover synchronous
+subscription/shared-client removal; callback reentry; raw/typed importer stop;
+self-removal; shutdown-before-dispatch requeue; no reject after ACK failure;
+same-ID reuse on the same reply queue; 24 failed-hook/filtered/failed-callback
+routes; and connection reuse across 100 TTL values while preserving vhost.
+
+External removal returns after the removed callback has completed. The final
+RPC client also waits for consumer cleanup. Self-removal cannot wait for itself:
+the current callback must return before its captured state is destroyed. Importer
+control stop now runs synchronously and never holds its own mutex during removal.
+Unprocessed shutdown deliveries are rejected with requeue=true. Once hook or
+callback processing starts, malformed/filter/exception cases intentionally reject
+without requeue to avoid poison-message loops. An ACK send failure closes the
+consumer without issuing another reject, including under Ignore policy.
+
+Explicit sanitizer targets (not built by default): `rabbitmq_review_sanitized`,
+`rabbitmq_test_sanitized`, `rabbitmq_bench_sanitized`. They share an instrumented
+component library with AddressSanitizer and UndefinedBehaviorSanitizer; installed
+third-party libraries are unchanged. Use the same runners and --review/--quick
+flags as the corresponding ordinary target, with `ASAN_OPTIONS=detect_leaks=1:halt_on_error=1`
+and `UBSAN_OPTIONS=halt_on_error=1`.

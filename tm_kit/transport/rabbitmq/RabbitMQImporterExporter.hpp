@@ -44,18 +44,19 @@ namespace dev { namespace cd606 { namespace tm { namespace transport { namespace
                     }
                 }
                 virtual void control(Env *env, std::string const &command, std::vector<std::string> const &params) override final {
-                    std::thread th([this,env,command]() {
-                        if (command == "stop") {
-                            std::lock_guard<std::mutex> _(mutex_);
-                            if (client_) {
-                                env->rabbitmq_removeExchangeSubscriptionClient(*client_);
-                                client_ = std::nullopt;
-                            }
-                        } else if (command == "restart") {
-                            start(env);
+                    if (command == "stop") {
+                        std::optional<uint32_t> client;
+                        {
+                            std::lock_guard<std::mutex> lock(mutex_);
+                            client = client_;
+                            client_ = std::nullopt;
                         }
-                    });
-                    th.detach();
+                        // A callback may itself request stop. Do not hold the
+                        // importer mutex while synchronizing with that callback.
+                        if (client) env->rabbitmq_removeExchangeSubscriptionClient(*client);
+                    } else if (command == "restart") {
+                        start(env);
+                    }
                 }
             };
             return M::importer(new LocalI(exchangeLocator, topic, wireToUserHook));
@@ -96,18 +97,19 @@ namespace dev { namespace cd606 { namespace tm { namespace transport { namespace
                     }
                 }
                 virtual void control(Env *env, std::string const &command, std::vector<std::string> const &/*params*/) override final {
-                    std::thread th([this,env,command]() {
-                        if (command == "stop") {
-                            std::lock_guard<std::mutex> _(mutex_);
-                            if (client_) {
-                                env->rabbitmq_removeExchangeSubscriptionClient(*client_);
-                                client_ = std::nullopt;
-                            }
-                        } else if (command == "restart") {
-                            start(env);
+                    if (command == "stop") {
+                        std::optional<uint32_t> client;
+                        {
+                            std::lock_guard<std::mutex> lock(mutex_);
+                            client = client_;
+                            client_ = std::nullopt;
                         }
-                    });
-                    th.detach();
+                        // A callback may itself request stop. Do not hold the
+                        // importer mutex while synchronizing with that callback.
+                        if (client) env->rabbitmq_removeExchangeSubscriptionClient(*client);
+                    } else if (command == "restart") {
+                        start(env);
+                    }
                 }
             };
             return M::importer(new LocalI(exchangeLocator, topic, wireToUserHook));

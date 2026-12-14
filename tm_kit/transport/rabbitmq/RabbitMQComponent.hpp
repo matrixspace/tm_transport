@@ -51,6 +51,9 @@ namespace dev { namespace cd606 { namespace tm { namespace transport { namespace
                         std::string const &topic,
                         std::function<void(basic::ByteDataWithTopic &&)> client,
                         std::optional<WireToUserHook> wireToUserHook = std::nullopt);
+        // External removal waits for in-flight callbacks and consumer cleanup.
+        // Self-removal from a callback stops future delivery, but that callback
+        // must return before its captured objects can be destroyed.
         void rabbitmq_removeExchangeSubscriptionClient(uint32_t);
         // Publisher locator ttl_ms: omitted/0 means no message expiration;
         // 1..315360000000 sets a per-message TTL in milliseconds. Broker queue
@@ -61,6 +64,8 @@ namespace dev { namespace cd606 { namespace tm { namespace transport { namespace
                         std::function<void(bool, basic::ByteDataWithID &&)> client,
                         std::optional<ByteDataHookPair> hookPair = std::nullopt,
                         uint32_t *clientNumberOutput = nullptr); //the return value is the requester
+        // Also waits for this client's callback on a shared RPC connection;
+        // self-removal has the same exception as subscription removal above.
         void rabbitmq_removeRPCQueueClient(ConnectionLocator const &locator, uint32_t clientNumber);
         std::function<void(bool, basic::ByteDataWithID &&)> rabbitmq_setRPCQueueServer(ConnectionLocator const &locator,
                         std::function<void(basic::ByteDataWithID &&)> server,

@@ -140,9 +140,9 @@ int main(int argc, char **argv)
             cv.notify_all();
         };
         // Components die before captured callback state. Both connections exist before producers start.
-        Component receivers, senders, server;
         std::vector<std::function<void(basic::ByteDataWithID &&)>> requesters;
         std::function<void(bool, basic::ByteDataWithID &&)> replier;
+        Component receivers, senders, server;
         if (rpc) {
             replier = server.rabbitmq_setRPCQueueServer(loc(prefix + ".rpc"), [&](basic::ByteDataWithID &&d) { replier(true, std::move(d)); });
             for (int p = 0; p < peers; ++p)

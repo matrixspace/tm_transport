@@ -1,0 +1,13 @@
+{
+  "prefix": "tmkit.test.e9336a4be2b242a49721b16b6b9a29d0",
+  "runs": [
+    {
+      "seconds": 3.0456268629059196,
+      "exit": 0,
+      "stdout": "PASS TTL: default/zero retained after 2.2s; explicit expiration, two slow queues, fast subscriber, hook, boundary and queue-TTL checks\n",
+      "stderr": ""
+    }
+  ],
+  "status": "passed",
+  "broker_version": "3.13.7"
+}
