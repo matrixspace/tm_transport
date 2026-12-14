@@ -1,0 +1,17 @@
+{
+  "tested_revision": "565d28075ab9490d2058838c010502d42754bd52",
+  "build_type": "release",
+  "duration_minutes": 10,
+  "worker_sha256": "62e46eb2d7568c699ae6954d8d409f3943817776e3ed0f39f6753c3f67ddb3f4",
+  "postcheck_at": "2026-12-14T21:35:54.220215+08:00",
+  "remaining_owned_queues": [],
+  "broker_nodes_after_cleanup": [
+    {
+      "name": "rabbit@localhost",
+      "mem_used": 220704768,
+      "fd_used": 44,
+      "sockets_used": 0,
+      "proc_used": 512
+    }
+  ]
+}

@@ -1,0 +1,642 @@
+{
+  "source": "management /api/nodes; host broker /proc unavailable",
+  "samples": [
+    {
+      "time": 1797240056.207441,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217169920,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 8
+        }
+      ]
+    },
+    {
+      "time": 1797240061.2157521,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217489408,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 3
+        }
+      ]
+    },
+    {
+      "time": 1797240066.2285016,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217251840,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 7
+        }
+      ]
+    },
+    {
+      "time": 1797240071.2417521,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217264128,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 7
+        }
+      ]
+    },
+    {
+      "time": 1797240076.2529418,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 218185728,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 6
+        }
+      ]
+    },
+    {
+      "time": 1797240081.263579,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 216756224,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 3
+        }
+      ]
+    },
+    {
+      "time": 1797240086.2767587,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 218140672,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 1
+        }
+      ]
+    },
+    {
+      "time": 1797240091.2895021,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 216887296,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 8
+        }
+      ]
+    },
+    {
+      "time": 1797240096.303086,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217481216,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 5
+        }
+      ]
+    },
+    {
+      "time": 1797240101.3175113,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217931776,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 5
+        }
+      ]
+    },
+    {
+      "time": 1797240106.3307903,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217923584,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 10
+        }
+      ]
+    },
+    {
+      "time": 1797240111.3451736,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217567232,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 7
+        }
+      ]
+    },
+    {
+      "time": 1797240116.3566093,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217956352,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 3
+        }
+      ]
+    },
+    {
+      "time": 1797240121.36561,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217522176,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 5
+        }
+      ]
+    },
+    {
+      "time": 1797240126.374472,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217104384,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 3
+        }
+      ]
+    },
+    {
+      "time": 1797240131.3836432,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 218112000,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 4
+        }
+      ]
+    },
+    {
+      "time": 1797240136.3971987,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217632768,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 1
+        }
+      ]
+    },
+    {
+      "time": 1797240141.4113886,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217423872,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 8
+        }
+      ]
+    },
+    {
+      "time": 1797240146.4251785,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217800704,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 6
+        }
+      ]
+    },
+    {
+      "time": 1797240151.4405382,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 218218496,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 5
+        }
+      ]
+    },
+    {
+      "time": 1797240156.4554641,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217354240,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 2
+        }
+      ]
+    },
+    {
+      "time": 1797240161.4710631,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217538560,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 3
+        }
+      ]
+    },
+    {
+      "time": 1797240166.485734,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217305088,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 7
+        }
+      ]
+    },
+    {
+      "time": 1797240171.501283,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217681920,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 3
+        }
+      ]
+    },
+    {
+      "time": 1797240176.516669,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217796608,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 6
+        }
+      ]
+    },
+    {
+      "time": 1797240181.531129,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217030656,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 2
+        }
+      ]
+    },
+    {
+      "time": 1797240186.548239,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 218337280,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 5
+        }
+      ]
+    },
+    {
+      "time": 1797240191.5627694,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217903104,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 4
+        }
+      ]
+    },
+    {
+      "time": 1797240196.5780778,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 218275840,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 1
+        }
+      ]
+    },
+    {
+      "time": 1797240201.5935104,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 218599424,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 6
+        }
+      ]
+    },
+    {
+      "time": 1797240206.6087277,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 218255360,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 6
+        }
+      ]
+    },
+    {
+      "time": 1797240211.6195397,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217219072,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 2
+        }
+      ]
+    },
+    {
+      "time": 1797240216.6353092,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217837568,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 7
+        }
+      ]
+    },
+    {
+      "time": 1797240221.653471,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217968640,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 4
+        }
+      ]
+    },
+    {
+      "time": 1797240226.6690605,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 217403392,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 1
+        }
+      ]
+    },
+    {
+      "time": 1797240231.6863203,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 218050560,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 4
+        }
+      ]
+    },
+    {
+      "time": 1797240236.701728,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 218791936,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 5
+        }
+      ]
+    },
+    {
+      "time": 1797240241.7180533,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 219971584,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 5
+        }
+      ]
+    },
+    {
+      "time": 1797240246.733011,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 219422720,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 0
+        }
+      ]
+    },
+    {
+      "time": 1797240251.7508194,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 220188672,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 0
+        }
+      ]
+    },
+    {
+      "time": 1797240256.7662027,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 219963392,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 3
+        }
+      ]
+    },
+    {
+      "time": 1797240261.7828724,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 218935296,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 7
+        }
+      ]
+    },
+    {
+      "time": 1797240266.7979028,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 219537408,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 1
+        }
+      ]
+    },
+    {
+      "time": 1797240271.8144243,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 220012544,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 1
+        }
+      ]
+    },
+    {
+      "time": 1797240276.830119,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 218828800,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 1
+        }
+      ]
+    },
+    {
+      "time": 1797240281.8483505,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 219009024,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 8
+        }
+      ]
+    },
+    {
+      "time": 1797240286.8660488,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 220282880,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 1
+        }
+      ]
+    },
+    {
+      "time": 1797240291.8840203,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 220127232,
+          "fd_used": 55,
+          "sockets_used": 10,
+          "proc_used": 603,
+          "run_queue": 1
+        }
+      ]
+    },
+    {
+      "time": 1797240296.901589,
+      "nodes": [
+        {
+          "name": "rabbit@localhost",
+          "mem_used": 218222592,
+          "fd_used": 45,
+          "sockets_used": 0,
+          "proc_used": 503,
+          "run_queue": 1
+        }
+      ]
+    }
+  ]
+}

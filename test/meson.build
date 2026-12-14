@@ -16,3 +16,4 @@ if build_machine.system() == 'linux'
 endif
 subdir('aeron_ipc_test')
 subdir('db_poll_stop_test')
+subdir('rabbitmq_test')

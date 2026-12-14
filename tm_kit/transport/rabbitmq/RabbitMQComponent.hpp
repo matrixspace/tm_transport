@@ -26,6 +26,11 @@ namespace dev { namespace cd606 { namespace tm { namespace transport { namespace
     private:
         std::unique_ptr<RabbitMQComponentImpl> impl_;
     public:
+        // Background read exceptions are reported and stop the consumer instead of
+        // escaping the worker thread. Ignore continues after callback exceptions;
+        // fatal connection errors always stop. No automatic reconnect is performed.
+        // Writes check amqp_basic_publish's local return status only. Broker
+        // acceptance and routing are not confirmed; writes follow this policy.
         enum ExceptionPolicy {
             Throw
             , IgnoreForWriteAndThrowForRead
@@ -46,13 +51,21 @@ namespace dev { namespace cd606 { namespace tm { namespace transport { namespace
                         std::string const &topic,
                         std::function<void(basic::ByteDataWithTopic &&)> client,
                         std::optional<WireToUserHook> wireToUserHook = std::nullopt);
+        // External removal waits for in-flight callbacks and consumer cleanup.
+        // Self-removal from a callback stops future delivery, but that callback
+        // must return before its captured objects can be destroyed.
         void rabbitmq_removeExchangeSubscriptionClient(uint32_t);
+        // Publisher locator ttl_ms: omitted/0 means no message expiration;
+        // 1..315360000000 sets a per-message TTL in milliseconds. Broker queue
+        // TTL policies still apply. This option does not change RPC expiration.
         std::function<void(basic::ByteDataWithTopic &&)> rabbitmq_getExchangePublisher(ConnectionLocator const &locator, std::optional<UserToWireHook> userToWireHook = std::nullopt);
         //for RPC queues, the identifier in locator is the queue name
         std::function<void(basic::ByteDataWithID &&)> rabbitmq_setRPCQueueClient(ConnectionLocator const &locator,
                         std::function<void(bool, basic::ByteDataWithID &&)> client,
                         std::optional<ByteDataHookPair> hookPair = std::nullopt,
                         uint32_t *clientNumberOutput = nullptr); //the return value is the requester
+        // Also waits for this client's callback on a shared RPC connection;
+        // self-removal has the same exception as subscription removal above.
         void rabbitmq_removeRPCQueueClient(ConnectionLocator const &locator, uint32_t clientNumber);
         std::function<void(bool, basic::ByteDataWithID &&)> rabbitmq_setRPCQueueServer(ConnectionLocator const &locator,
                         std::function<void(basic::ByteDataWithID &&)> server,

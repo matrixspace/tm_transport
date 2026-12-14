@@ -1,0 +1,13 @@
+{
+  "prefix": "tmkit.test.053cf46facef4d039cabf19b4c91abc4",
+  "runs": [
+    {
+      "seconds": 8.08314447849989,
+      "exit": 0,
+      "stdout": "PASS local publish failure: 4 policies x broadcast/request/reply, subsequent sends delivered\n",
+      "stderr": "RabbitMQ publish failed: a socket error occurred\nRabbitMQ publish failed: a socket error occurred\nRabbitMQ publish failed: a socket error occurred\nRabbitMQ publish failed: a socket error occurred\nRabbitMQ publish failed: a socket error occurred\nRabbitMQ publish failed: a socket error occurred\n"
+    }
+  ],
+  "status": "passed",
+  "broker_version": "3.13.7"
+}

@@ -1,0 +1,25 @@
+{
+  "pre_squash_head": "55fb226",
+  "parent_base": "4b44cc1511f81c9b93342e26877b40fe0fad8dcc",
+  "history_backup": "backup/20261214-rabbitmq-before-squash",
+  "duration_minutes": 10,
+  "active_seconds": {
+    "warmup": 2,
+    "matrix": 8,
+    "step": 12,
+    "mixed_soak": 240
+  },
+  "mixed_soak_settle_seconds": 15,
+  "worker_sha256": "266b6bfe263038c25f1345ba118c37cf3050ec88761ecc6aefe72b57c640f464",
+  "postcheck_at": "2026-12-14T20:25:08.331406+08:00",
+  "remaining_test_queues": [],
+  "broker_nodes_after_cleanup": [
+    {
+      "name": "rabbit@localhost",
+      "mem_used": 220672000,
+      "fd_used": 44,
+      "sockets_used": 0,
+      "proc_used": 512
+    }
+  ]
+}

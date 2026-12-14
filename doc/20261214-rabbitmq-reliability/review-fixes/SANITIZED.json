@@ -1,0 +1,13 @@
+{
+  "prefix": "tmkit.test.6b43b54c98514c93a25b0a6465434f24",
+  "runs": [
+    {
+      "seconds": 5.7386339250952005,
+      "exit": 0,
+      "stdout": "PASS review: synchronous/shared/self removal, shutdown requeue, ACK failure, generation routes, 24 failed routes, 100 TTL connection keys\n",
+      "stderr": ""
+    }
+  ],
+  "status": "passed",
+  "broker_version": "3.13.7"
+}

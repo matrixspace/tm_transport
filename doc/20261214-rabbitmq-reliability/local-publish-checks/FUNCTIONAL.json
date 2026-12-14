@@ -1,0 +1,13 @@
+{
+  "prefix": "tmkit.test.6e5e73fa13da4a788ec137dc84c6d45b",
+  "runs": [
+    {
+      "seconds": 2.059520444832742,
+      "exit": 0,
+      "stdout": "PASS broadcasts=100 replies=100 elapsed=0.04628\n",
+      "stderr": ""
+    }
+  ],
+  "status": "passed",
+  "broker_version": "3.13.7"
+}
