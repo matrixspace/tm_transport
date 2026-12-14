@@ -181,3 +181,4 @@ ACK 仅表示交入数据流。发布成功仅表示本地发送未报错，不�
 - 最终代码含本地发布错误检查、默认无TTL/ttl_ms配置及F1–F7修复；修复后10分8秒全22组压测通过，相关定点回归、ASan/UBSan证据见上述记录。合并仅改变git历史和本段记录，不改被测代码。
 - 功能分支fix/20261214-rabbitmq-reliability，目标develop；合并提交可用git log --merges --grep='Merge fix/20261214-rabbitmq-reliability into develop' -1定位。主代码修复565d280，最终压测记录e017919。
 - 代码推送后按规范同步tm_kit_reference的RabbitMQ配置、可靠性/生命周期边界和验证链接。原始未覆盖场景按各报告保留为验证范围限制，不宣称穷尽所有运行环境。
+- 清理补充：代码已合并并推送origin/develop（合并d1e92a6）；用户随后要求删除开发及临时backup分支，已删除本地fix/20261214-rabbitmq-reliability和backup/20261214-rabbitmq-before-squash。远程核对没有这两个分支，无需删除远程ref。旧分支名/commit号仅作为上述阶段历史，不再承诺备份分支可访问。
