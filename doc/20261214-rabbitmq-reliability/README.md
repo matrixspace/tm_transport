@@ -1,8 +1,8 @@
 # RabbitMQ ACK、发布错误与生命周期修复
 
 **任务开始时间：** 2026-12-14
-**任务结束时间：**
-**状态：** 进行中
+**任务结束时间：** 2026-12-14
+**状态：** 完成
 **分支：** `fix/20261214-rabbitmq-reliability`
 
 ## 背景
@@ -175,3 +175,9 @@ ACK 仅表示交入数据流。发布成功仅表示本地发送未报错，不�
 - 4分钟混合稳定性：广播9758条/s、RPC23847次/s；FD/线程稳定，末分钟RSS分别4944/5216KiB不变。本轮是当前评审修复后的release验证，无代码改动；broker CPU不可见限制与历史相同。
 - [本轮报告与复现](review-ten-minute/REPORT.md)、原始指标/日志/版本及清理复查已归档。补充了上节所缺的10分钟模式验证，未重跑20分钟档位或增加新故障注入。
 - 本轮测试记录同一提交，提交通过git log -1 --grep='test: record ten-minute RabbitMQ load after review fixes'定位。
+
+## 合并与发布（2026-12-14）
+- 用户明确要求合并到develop并推送；工作区干净、origin/develop同步后仍为4b44cc1。使用Git Flow的非快进合并保留功能分支记录，不修改master，不强推。
+- 最终代码含本地发布错误检查、默认无TTL/ttl_ms配置及F1–F7修复；修复后10分8秒全22组压测通过，相关定点回归、ASan/UBSan证据见上述记录。合并仅改变git历史和本段记录，不改被测代码。
+- 功能分支fix/20261214-rabbitmq-reliability，目标develop；合并提交可用git log --merges --grep='Merge fix/20261214-rabbitmq-reliability into develop' -1定位。主代码修复565d280，最终压测记录e017919。
+- 代码推送后按规范同步tm_kit_reference的RabbitMQ配置、可靠性/生命周期边界和验证链接。原始未覆盖场景按各报告保留为验证范围限制，不宣称穷尽所有运行环境。
