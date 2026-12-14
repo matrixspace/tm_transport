@@ -1,0 +1,124 @@
+# RabbitMQ ACK、发布错误与生命周期修复
+
+**任务开始时间：** 2026-12-14
+**任务结束时间：**
+**状态：** 进行中
+**分支：** `fix/20261214-rabbitmq-reliability`
+
+## 背景
+消费端漏 ACK、匿名队列残留、异步发布错误判断不正确及退出生命周期风险。
+## 方案
+回调返回后 ACK；发布仅检查 amqp_basic_publish 本地返回值，不使用 confirm/mandatory；致命消费错误停止报告；临时队列 exclusive/auto-delete；锁外回调和停止、失效 requester。
+## 代码改动
+组件实现及头文件、RabbitMQ 功能/失败注入/压力测试程序与脚本；具体变更和验证见各阶段记录。
+## 测试与验证
+本机管理接口初步探测被沙箱 Operation not permitted 拒绝；不得将环境阻塞报告为通过。
+## 兼容性与注意事项
+ACK 仅表示交入数据流。发布成功仅表示本地发送未报错，不保证 broker 接收或路由成功；遵循原有 ExceptionPolicy，不自动重连。
+## 相关文档
+[传输参考](../../../tm_kit_reference/tm_transport/03-transports/rabbitmq.md)
+
+## 2026-12-14 实施进度（未验收）
+- 已实现消费 ACK/拒绝、envelope/构造失败清理、致命消费错误停止、匿名 exclusive/auto-delete 队列。
+- 发布连接启用 confirms，检查 publish 返回值，RPC mandatory，处理 return/NACK/超时；请求发送失败回滚，final 回复确认后删除路由。
+- 回调移到客户端锁外；客户端 requester 使用 weak_ptr；退休连接保留到消费线程退出再回收；析构先停止消费端再销毁发布连接。
+- release 库构建通过（`source build-common/build-env-setting.sh` 后 `ninja -j4 -C tm_transport/builddir_release src/libtm_kit_transport.a`）。
+- 直接 API 测试程序以 GCC 15、C++17、-O2 编译链接通过；Python runner 语法检查通过；git diff --check 通过。
+- 真实 AMQP 测试无法连接 127.0.0.1:5672；HTTP 管理接口返回 Operation not permitted。runner 结果为 blocked，未运行压力测试，未确认本机 broker 版本或状态。
+- 初始测试覆盖二进制广播、RPC final、停止 requester、mandatory 不可路由；stress 目前仅为重复 smoke 测试，不替代计划的完整压测矩阵。
+
+## 尚未完成与风险
+- 尚未开发完整上层图/多线程/回调内移除、故障协议桩和 ASan/UBSan 验证。
+- 尚未完成 broker unacked/匿名队列/RSS/FD 指标验收及约20分钟完整压力测试。
+- 历史 confirm 实现的 basic.return 同步读取截止时间问题：该路径已随用户要求移除 confirm 一并删除。
+- 组件析构与外部管理 API 并发调用仍要求调用方停止使用组件；不支持在组件自身回调内析构。
+- 未合并、未推送、未同步参考文档；需要完成上述工作后才能标记完成。
+
+## 管理账户补充验证
+- 用户确认本机已开启 management 插件，并提供独立管理账户；AMQP 测试仍使用 guest。
+- runner 支持从 RABBITMQ_MANAGEMENT_USER / RABBITMQ_MANAGEMENT_PASSWORD 读取管理账户，不将账户值写入仓库。
+- 使用用户提供的管理账户再次只读探测 /api/overview，仍返回 Operation not permitted；请求尚未进入 HTTP 认证阶段，当前阻塞不是账户密码错误。
+
+## 网络恢复后的真实 broker 回归
+- 当前会话网络已启用；127.0.0.1:5672 TCP 连接成功，管理接口认证成功，broker 为 RabbitMQ 3.13.7。
+- 加载 workspace build environment 后执行 `ninja -j4 -C tm_transport/builddir_release test/rabbitmq_test/rabbitmq_test`，当前分支 release 测试目标构建通过。
+- 运行 `test/rabbitmq_test/run_tests.py builddir_release/test/rabbitmq_test/rabbitmq_test`，管理凭据通过环境变量传入，AMQP 使用 guest。
+- 当前源码真实回归 PASS：广播 100 条、RPC 回复 100 条；包含停止 requester 和 mandatory 不可路由断言。runner 完成临时订阅队列检查及本轮 RPC 队列清理；进程运行约 2.09 秒。
+- 本次只解除网络阻塞并重试现有回归；完整测试矩阵和约20分钟压力测试仍待完成，任务状态保持进行中。
+
+## 完整压测实施开始
+- 用户要求执行完整压测；原 stress 仅重复 smoke，先新增参数化负载 worker 与资源监测脚本。
+- 计划 release：64B/1KiB/64KiB，广播 1/4 发送线程和 1/4 订阅者，RPC 1/4 发送线程和 1/16 客户端、在途窗口1/64；短矩阵、阶梯/饱和、10分钟双进程混合稳定性，总约20分钟。
+- 单调时钟测量发送到回调的延迟；验证序号、路由ID及二进制内容；记录采样延迟与/proc进程资源、broker队列指标。只操作唯一前缀资源。
+- 压测预检发现 RPC 逻辑客户端共用 locator 回复队列；修正监测预期为请求/回复两个队列，并让生产者轮转使用全部逻辑客户端。初轮功能计数已零丢失，脚本将错误的队列数量预期判为失败，未将该次记录标记通过。
+
+## 完整压测完成（2026-12-14）
+- release目标 `test/rabbitmq_test/rabbitmq_bench` 构建通过；真实broker 20分21秒，22/22组PASS。
+- 总发送5,178,307条，总接收/投递11,093,713条，损坏/重复/序号缺口全0；完整作用域排空审计22/22通过，无观察到的匿名队列残留。
+- 10分钟双进程混合稳定性：广播2738条/s、RPC3939次/s；worker FD/线程稳定，末一分钟RSS稳定。宿主broker /proc不可见，CPU缺失，末段通过management补采资源，限制详见报告。
+- [完整报告与复现命令](pressure/REPORT.md)，含原始JSON、broker补采和逐组日志。
+- 这完成了本轮压力测试交付；主任务中上层图/故障注入/sanitizer验证等未完成项仍保留，不据此将整个修复标记完成。
+- 压测实现与结果提交：`f8a989c`（分支 `fix/20261214-rabbitmq-reliability`）；提交后补充运行日志及本条commit关联。
+- 管理资源fallback及严格排空采样规则更新后，额外执行 `run_bench.py --quick`，广播/RPC两组均PASS（该预检不计入22组正式结果）。
+
+## 可读性整理开始
+- 用户要求优化程序易读性；追加到同一任务，不改变公开API、消息协议或测试判定标准。
+- 重点：发布确认状态机拆分、重复RAII/异常处理具名化；压测worker的payload/延迟采样分离；Python压测脚本按启动/采样/验收/编排拆分并使用main入口。
+- 验证采用release重建、真实broker功能回归和短压测预检；原20分钟压测历史结果保留，不当作重构后重新执行的结果。
+
+### 可读性整理完成（2026-12-14）
+- `RabbitMQComponent.cpp`：具名的 ConnectionGuard / ConsumerExitGuard 替代重复的void指针deleter；集中消费异常策略；发布确认拆为发送、退回消息体清理和确认等待，注释说明协议同步及失效边界。使用仓库.clang-format格式化。
+- 压测C++：分离参数解析、payload生成/校验及有界延迟采样，保持命令行、结果JSON和采样策略不变；功能测试按仓库格式整理。
+- Python：管理认证集中到ManagementClient；负载矩阵、worker启动/监测/验收/编排分离，脚本都有main入口，移除导入时执行测试的副作用；汇总脚本按报告章节拆分。
+- release验证：加载build-common环境，`ninja -j4 -C tm_transport/builddir_release test/rabbitmq_test/rabbitmq_test test/rabbitmq_test/rabbitmq_bench`通过。
+- 真broker功能回归：`run_tests.py` PASS，广播100/100、RPC100/100；包含停止requester与不可路由检查。
+- 短压测：`run_bench.py --quick`两组PASS；广播8182发送/32728投递、RPC11625请求/回复，损坏/重复/序号缺口全0，排空unacked=0且队列清理通过。
+- 对照正式历史RESULTS.json，重构后的workload_groups生成的22组阶段/参数逐项一致；历史JSON重生成Markdown使用cmp逐字一致。所有Python文件语法检查及git diff --check通过。
+- 本次仅可读性重构，未重跑20分钟完整压测；此前完整压测原始结果未改动。公开API、发送确认策略、ACK边界、负载窗口及验收条件保持不变。主任务其余验证缺口仍保留。
+- 可读性整理提交：`50b427d`，分支 `fix/20261214-rabbitmq-reliability`；本条记录以紧随其后的doc提交关联。
+
+## 重构后完整压测重跑开始
+- 用户要求重跑完整压测，目标为可读性重构后的当前分支（代码提交50b427d、记录提交b8b7d4e）。
+- 加载build-common环境，以ninja -j4确认release worker为最新；使用与首轮相同22组配置，保留独立结果并比较吞吐、采样延迟和资源变化。
+- 本轮runner全程按完整作用域判断排空，并在宿主broker /proc不可见时通过management采集节点资源；不覆盖或改写首轮压力测试历史结果。
+
+### 重构后完整压测重跑完成（2026-12-14）
+- 19:25:23–19:45:45，20分22秒，release真实broker，22/22组PASS；5,179,165发送/11,090,293投递，损坏/重复/序号缺口全0。
+- 所有组完整队列作用域排空有效，unacked=0，匿名队列无残留；结束后二次检查所有已观察测试队列均已清理。
+- 混合稳定性10分钟：广播2738.75条/s、RPC3943.66次/s，与首轮分别相差+0.024%/+0.121%；FD/线程及末分钟RSS稳定。部分短矩阵p99升高，报告保留差异，不将单次运行作为统计显著性结论。
+- 本轮未修改源代码；历史首轮结果保留。[本轮报告](pressure-refactored/REPORT.md)、[逐组对比](pressure-refactored/COMPARISON.md)及原始JSON/版本信息/日志均已保存。
+- 本次重跑需求完成；主修复任务其他尚未覆盖的验证项保持原记录状态。
+
+## 移除publisher confirm开始
+- 用户要求在当前自行格式化的代码基础上移除confirm，仅在amqp_basic_publish返回失败时报告。当前git工作区干净，保留现有排版，不整体格式化。
+- 删除confirm.select、序列号/等待/超时和basic.return配套处理，RPC也改为mandatory=false；按现有ExceptionPolicy抛出/记录/忽略本地发送错误。不以异步路由失败作为本地publish失败。
+- 公开API不变；移除本任务新增的publish_confirm_timeout_ms配置说明。历史确认模式压力测试记录保留为历史，不套用于新模式。
+- 调整真实broker回归断言；新增链接包装注入本地发送失败，验证pub/sub、RPC请求/回复各异常策略及后续发送。验证后更新结果。
+- 失败注入runner初次将4个按策略命名的RPC队列误判成订阅队列残留（binary本身PASS）；修正runner的具名队列作用域和清理规则后复测，不修改组件来规避测试。
+
+### 移除publisher confirm完成（2026-12-14）
+- 在用户当前格式化版本上定点修改，无整文件格式化、无撤销用户改动。发布只检查amqp_basic_publish返回值；失败消息包含amqp_error_string2原因，继续遵循Throw/记录/Ignore策略，不因一次本地失败额外设置永久停止标记。
+- 删除confirm.select、序号、ACK/NACK等待、确认超时属性解析及basic.return消息体读取；广播和RPC都使用mandatory=false。RPC请求本地发送失败仍回滚映射，final回复本地发送失败保留路由供调用方再次发送；本地发送成功不代表broker已接收或路由成功。
+- release构建：加载build-common环境后，ninja -j4构建rabbitmq_test、rabbitmq_bench及rabbitmq_publish_failure_test均通过。nm确认组件object不再引用amqp_confirm_select、amqp_read_message、amqp_simple_wait_frame相关函数。
+- 本机RabbitMQ 3.13.7、AMQP guest：run_tests.py功能回归100广播/100RPC PASS，缺失目的队列本地发送不再抛不可路由异常。
+- run_tests.py --publish-failure PASS：4种策略×广播/请求/回复，共12个失败注入场景，均验证后续真实发送成功；两种记录错误策略合计6条错误日志，Ignore无日志，Throw带本地错误原因。runner正确区分本轮4个命名RPC队列并清理。
+- run_bench.py --quick 两组PASS：广播27320发送/109280投递、RPC74245请求/回复，损坏/重复/缺口全0，完整作用域排空和队列清理通过。这是3秒短预检，不是20分钟完整压测，不以此宣称稳定性能。
+- [功能结果](local-publish-checks/FUNCTIONAL.json)、[失败注入结果](local-publish-checks/FAILURES.json)、[短压测结果](local-publish-checks/QUICK.json)已归档。先前confirm模式完整压测历史保持不变，不能作为当前模式的完整压力验证。
+- 公开函数签名不变。新的失败测试和runner调用方式见test/rabbitmq_test/README.md；本轮移除需求完成，主任务其他验证缺口仍沿用原记录。
+- 移除publisher confirm的实现和测试提交：`edc9247`，分支 `fix/20261214-rabbitmq-reliability`；后续doc提交仅关联该commit。
+
+## 分支历史整理与10分钟快速全矩阵验证开始
+- 用户要求把当前分支相对develop的提交整理为一个简洁提交，同时构建并执行内容与20分钟一致的10分钟压测。
+- 起点55fb226，base为develop的4b44cc1，共10个提交，工作区干净。已建本地备份分支backup/20261214-rabbitmq-before-squash，保留用户既有格式与所有历史结果。
+- 新增10分钟时长档位：仍22组、相同消息大小/并发/窗口/阶梯速率；warmup每组2s、matrix每组8s、step每组12s、双进程soak240s，其余排空/采样/队列清理标准不变。计入固定清理开销约10分钟。
+- 验证完成并更新文档后，再把当前功能分支合并为base上的单个提交；不修改develop/master，不向远程强推。
+- 第一轮10分钟档位运行结束，消息校验22/22通过，但整体21/22：混合广播最终完整作用域management采样仍为unacked=2（243s/245s），之后关闭队列时计数归零。未把关闭后的零值当通过，保留失败原始数据。
+- 组件无ACK错误日志、worker完整投递且所有队列仍存活；正在验证6秒固定观察窗口是否不足以覆盖management统计刷新。计划仅延长混合阶段停载观察到15秒，不改变实际负载或通过条件；验证后重跑全矩阵。
+- 延长观察的并行20秒探针通过：广播180980发送/723920投递、RPC472342次，全部完整；所有队列存活时22.5s后unacked持续0至34.7s。此探针不足以直接证明首轮2条计数的原因，继续完整重跑，不把首轮判定改为通过。
+
+### 历史整理与10分钟全矩阵验证完成（2026-12-14）
+- release构建通过；保留相同22组参数的10分钟档位，实际10分6秒（20:13:51–20:23:57），22/22 PASS。9,544,171发送/17,682,268投递，损坏/重复/缺口0，完整作用域排空、队列清理均通过。
+- 第一轮21/22的原始记录未覆盖；混合阶段观察从6秒延长到15秒后先短探针复核、再完整重跑通过。未据此确证第一轮的根因为管理缓存，未把队列关闭当作排空成功。
+- [完整报告](pressure-ten-minute/REPORT.md)含第一次失败、探针和最终结果；新参数和复现命令见测试README。两种完整档位只改变负载时长，均保留所有场景和判定标准。
+- 当前功能分支将相对develop基线4b44cc1保留一个最终提交，包含本次代码、测试和记录；最终提交号通过当前分支git log -1获取，避免在提交内容内自引用hash。生产组件源码与用户原版本完全一致。
+- 历史记录中的旧commit号作为阶段标识保留，可在本地备份分支backup/20261214-rabbitmq-before-squash追溯。没有修改develop/master，也未远程强推。主任务未覆盖的其他验证项仍保持原记录状态。

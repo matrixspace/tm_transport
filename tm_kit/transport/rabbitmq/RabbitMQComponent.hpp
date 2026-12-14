@@ -26,6 +26,11 @@ namespace dev { namespace cd606 { namespace tm { namespace transport { namespace
     private:
         std::unique_ptr<RabbitMQComponentImpl> impl_;
     public:
+        // Background read exceptions are reported and stop the consumer instead of
+        // escaping the worker thread. Ignore continues after callback exceptions;
+        // fatal connection errors always stop. No automatic reconnect is performed.
+        // Writes check amqp_basic_publish's local return status only. Broker
+        // acceptance and routing are not confirmed; writes follow this policy.
         enum ExceptionPolicy {
             Throw
             , IgnoreForWriteAndThrowForRead

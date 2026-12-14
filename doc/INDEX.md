@@ -30,3 +30,10 @@
 - [修复条件变量无谓词 1ms 轮询等待（主记录在 tm_basic）](../../tm_basic/doc/20261117-fix-cv-1ms-poll/README.md) — 2026-11-17 完成：`GrpcClientFacility::waitForStart` 从 `wait_for(lock, 1ms)` 改为带谓词阻塞 `wait`。
 
 - 2026-11-18：[数据库轮询导入器停止评审修复](20261118-db-poll-stop/README.md)。重复导入器支持取消轮询等待，SQLite 验证首轮和实例隔离。
+
+- [RabbitMQ ACK、发布确认与生命周期修复](20261214-rabbitmq-reliability/README.md) — 2026-12-14 起，进行中；初步实现及直接 API 测试已编译，实际 broker 测试受网络沙箱阻塞，完整压测和上层集成验证待完成。
+- 2026-12-14：[RabbitMQ完整压测报告](20261214-rabbitmq-reliability/pressure/REPORT.md) — release本机broker运行20分21秒，22/22组通过，约518万发送/1109万投递，零损坏/重复/序号缺口；含10分钟双进程混合稳定性和资源观测。
+- 2026-12-14：[RabbitMQ代码可读性整理](20261214-rabbitmq-reliability/README.md) — 拆分发布确认与压测编排，集中资源清理、管理认证和异常处理；release重建、真broker功能回归及短压测通过，历史负载配置与Markdown输出一致。
+- 2026-12-14：[RabbitMQ重构后完整压测重跑](20261214-rabbitmq-reliability/pressure-refactored/REPORT.md) — 20分22秒、22/22组通过，约518万发送/1109万投递，零损坏/重复/序号缺口；10分钟广播/RPC吞吐与首轮接近，保留逐组尾延迟差异及完整资源数据。
+- 2026-12-14：[RabbitMQ移除publisher confirm](20261214-rabbitmq-reliability/README.md) — 保留用户排版，发布仅检查本地返回值；删除确认等待/超时及不可路由检测。真broker功能回归、12场景本地发送失败注入和短压测通过。
+- 2026-12-14：[RabbitMQ 10分钟全矩阵与提交历史整理](20261214-rabbitmq-reliability/pressure-ten-minute/REPORT.md) — release构建，最终10分6秒、22/22通过；保留首次21/22及复核记录；当前功能分支整理为develop之上的单个提交，原历史留本地备份。

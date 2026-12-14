@@ -1,0 +1,19 @@
+{
+  "tested_revision": "b8b7d4eb301269d64c65dd639cf91fff5ed34195",
+  "refactor_commit": "50b427d",
+  "worker_sha256": "7d41fc8a9f8886af09cffda136de1f6ba355a3e79fe4bb04f5b6e195c9851d29",
+  "compiler": "GCC 15.2.1 (Red Hat 15.2.1-7)",
+  "build_type": "release",
+  "jobs": 4,
+  "postcheck_at": "2026-12-14T19:46:41.729055+08:00",
+  "remaining_owned_queues": [],
+  "broker_nodes_after_cleanup": [
+    {
+      "name": "rabbit@localhost",
+      "mem_used": 217632768,
+      "fd_used": 45,
+      "sockets_used": 0,
+      "proc_used": 513
+    }
+  ]
+}

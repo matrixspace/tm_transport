@@ -1,0 +1,384 @@
+{
+  "prefix": "tmkit.bench.64cfd6d5535c47f784ef5ecb72bb14a4",
+  "broker_version": "3.13.7",
+  "quick": true,
+  "runs": [
+    {
+      "config": {
+        "mode": "pub",
+        "seconds": 3,
+        "bytes": 1024,
+        "threads": 4,
+        "peers": 4,
+        "window": 64,
+        "rate": 0
+      },
+      "label": "runner-check",
+      "prefix": "tmkit.bench.64cfd6d5535c47f784ef5ecb72bb14a4.r0",
+      "samples": [
+        {
+          "seconds": 0.032955342903733253,
+          "process": {
+            "cpu_seconds": 0.0,
+            "rss_kib": 4416,
+            "threads": 3,
+            "fds": 6
+          },
+          "broker": {},
+          "broker_nodes": [
+            {
+              "name": "rabbit@localhost",
+              "mem_used": 216035328,
+              "fd_used": 45,
+              "sockets_used": 0,
+              "proc_used": 513,
+              "run_queue": 1
+            }
+          ],
+          "connections": 0,
+          "channels": 0,
+          "unacked": 0,
+          "queue_count": 0
+        },
+        {
+          "seconds": 2.0689151575788856,
+          "process": {
+            "cpu_seconds": 7.4,
+            "rss_kib": 4624,
+            "threads": 9,
+            "fds": 8
+          },
+          "broker": {},
+          "broker_nodes": [
+            {
+              "name": "rabbit@localhost",
+              "mem_used": 216260608,
+              "fd_used": 53,
+              "sockets_used": 8,
+              "proc_used": 593,
+              "run_queue": 1
+            }
+          ],
+          "connections": 5,
+          "channels": 5,
+          "unacked": 0,
+          "queue_count": 4
+        },
+        {
+          "seconds": 4.12033253069967,
+          "process": {
+            "cpu_seconds": 11.24,
+            "rss_kib": 4704,
+            "threads": 5,
+            "fds": 8
+          },
+          "broker": {},
+          "broker_nodes": [
+            {
+              "name": "rabbit@localhost",
+              "mem_used": 216260608,
+              "fd_used": 53,
+              "sockets_used": 8,
+              "proc_used": 593,
+              "run_queue": 1
+            }
+          ],
+          "connections": 5,
+          "channels": 5,
+          "unacked": 0,
+          "queue_count": 4
+        },
+        {
+          "seconds": 6.16764507163316,
+          "process": {
+            "cpu_seconds": 11.24,
+            "rss_kib": 4704,
+            "threads": 5,
+            "fds": 8
+          },
+          "broker": {},
+          "broker_nodes": [
+            {
+              "name": "rabbit@localhost",
+              "mem_used": 242122752,
+              "fd_used": 55,
+              "sockets_used": 10,
+              "proc_used": 615,
+              "run_queue": 1
+            }
+          ],
+          "connections": 5,
+          "channels": 5,
+          "unacked": 0,
+          "queue_count": 4
+        },
+        {
+          "seconds": 8.21415851637721,
+          "process": {
+            "cpu_seconds": 11.24,
+            "rss_kib": 4704,
+            "threads": 5,
+            "fds": 8
+          },
+          "broker": {},
+          "broker_nodes": [
+            {
+              "name": "rabbit@localhost",
+              "mem_used": 242122752,
+              "fd_used": 55,
+              "sockets_used": 10,
+              "proc_used": 615,
+              "run_queue": 1
+            }
+          ],
+          "connections": 5,
+          "channels": 5,
+          "unacked": 0,
+          "queue_count": 4
+        },
+        {
+          "seconds": 10.253186925314367,
+          "process": {
+            "cpu_seconds": 11.24,
+            "rss_kib": 4840,
+            "threads": 4,
+            "fds": 6
+          },
+          "broker": {},
+          "broker_nodes": [
+            {
+              "name": "rabbit@localhost",
+              "mem_used": 242122752,
+              "fd_used": 55,
+              "sockets_used": 10,
+              "proc_used": 615,
+              "run_queue": 1
+            }
+          ],
+          "connections": 3,
+          "channels": 3,
+          "unacked": 0,
+          "queue_count": 3
+        },
+        {
+          "seconds": 12.285772859118879,
+          "process": {
+            "cpu_seconds": 11.24,
+            "rss_kib": 4700,
+            "threads": 2,
+            "fds": 4
+          },
+          "broker": {},
+          "broker_nodes": [
+            {
+              "name": "rabbit@localhost",
+              "mem_used": 230903808,
+              "fd_used": 55,
+              "sockets_used": 10,
+              "proc_used": 615,
+              "run_queue": 1
+            }
+          ],
+          "connections": 1,
+          "channels": 1,
+          "unacked": 0,
+          "queue_count": 1
+        }
+      ],
+      "queues": [
+        "amq.gen-1xtE4Uz8yy2ka_ZpM2zk-g",
+        "amq.gen-5qlLTqzaFgVcsJAPnjRzjg",
+        "amq.gen-GvvkZBMxT3nGyH1MvJdF6Q",
+        "amq.gen-oH8-O1UWpdGoT_EQy9PG9A"
+      ],
+      "exit": 0,
+      "stderr": "",
+      "wall_seconds": 14.314728028140962,
+      "result": {
+        "pass": true,
+        "sent": 27320,
+        "received": 109280,
+        "corrupt": 0,
+        "duplicates": 0,
+        "gaps": 0,
+        "elapsed": 3.00522,
+        "messages_per_second": 9090.85,
+        "latency_samples": 1708,
+        "p50_us": 6649.22,
+        "p95_us": 9522.72,
+        "p99_us": 11117.3
+      },
+      "leaked_queues": [],
+      "scope_observed": true,
+      "settled_scope_samples": 2,
+      "drain_unacked": 0,
+      "pass": true
+    },
+    {
+      "config": {
+        "mode": "rpc",
+        "seconds": 3,
+        "bytes": 1024,
+        "threads": 4,
+        "peers": 16,
+        "window": 64,
+        "rate": 0
+      },
+      "label": "runner-check",
+      "prefix": "tmkit.bench.64cfd6d5535c47f784ef5ecb72bb14a4.r1",
+      "samples": [
+        {
+          "seconds": 0.03903174214065075,
+          "process": {
+            "cpu_seconds": 0.01,
+            "rss_kib": 4624,
+            "threads": 7,
+            "fds": 8
+          },
+          "broker": {},
+          "broker_nodes": [
+            {
+              "name": "rabbit@localhost",
+              "mem_used": 216035328,
+              "fd_used": 45,
+              "sockets_used": 0,
+              "proc_used": 513,
+              "run_queue": 1
+            }
+          ],
+          "connections": 0,
+          "channels": 0,
+          "unacked": 0,
+          "queue_count": 0
+        },
+        {
+          "seconds": 2.079309062100947,
+          "process": {
+            "cpu_seconds": 6.34,
+            "rss_kib": 4624,
+            "threads": 7,
+            "fds": 8
+          },
+          "broker": {},
+          "broker_nodes": [
+            {
+              "name": "rabbit@localhost",
+              "mem_used": 216260608,
+              "fd_used": 53,
+              "sockets_used": 8,
+              "proc_used": 593,
+              "run_queue": 1
+            }
+          ],
+          "connections": 5,
+          "channels": 5,
+          "unacked": 0,
+          "queue_count": 2
+        },
+        {
+          "seconds": 4.1264320481568575,
+          "process": {
+            "cpu_seconds": 9.27,
+            "rss_kib": 4736,
+            "threads": 3,
+            "fds": 8
+          },
+          "broker": {},
+          "broker_nodes": [
+            {
+              "name": "rabbit@localhost",
+              "mem_used": 216260608,
+              "fd_used": 53,
+              "sockets_used": 8,
+              "proc_used": 593,
+              "run_queue": 1
+            }
+          ],
+          "connections": 5,
+          "channels": 5,
+          "unacked": 0,
+          "queue_count": 2
+        },
+        {
+          "seconds": 6.174391248263419,
+          "process": {
+            "cpu_seconds": 9.27,
+            "rss_kib": 4736,
+            "threads": 3,
+            "fds": 8
+          },
+          "broker": {},
+          "broker_nodes": [
+            {
+              "name": "rabbit@localhost",
+              "mem_used": 242122752,
+              "fd_used": 55,
+              "sockets_used": 10,
+              "proc_used": 615,
+              "run_queue": 1
+            }
+          ],
+          "connections": 5,
+          "channels": 5,
+          "unacked": 0,
+          "queue_count": 2
+        },
+        {
+          "seconds": 8.221005366183817,
+          "process": {
+            "cpu_seconds": 9.27,
+            "rss_kib": 4736,
+            "threads": 3,
+            "fds": 8
+          },
+          "broker": {},
+          "broker_nodes": [
+            {
+              "name": "rabbit@localhost",
+              "mem_used": 242122752,
+              "fd_used": 55,
+              "sockets_used": 10,
+              "proc_used": 615,
+              "run_queue": 1
+            }
+          ],
+          "connections": 5,
+          "channels": 5,
+          "unacked": 0,
+          "queue_count": 2
+        }
+      ],
+      "queues": [
+        "amq.gen-oMp6lVk_5fKeirpsWzBeuQ",
+        "tmkit.bench.64cfd6d5535c47f784ef5ecb72bb14a4.r1.rpc"
+      ],
+      "exit": 0,
+      "stderr": "",
+      "wall_seconds": 14.316313627175987,
+      "result": {
+        "pass": true,
+        "sent": 74245,
+        "received": 74245,
+        "corrupt": 0,
+        "duplicates": 0,
+        "gaps": 0,
+        "elapsed": 3.0023,
+        "messages_per_second": 24729.4,
+        "latency_samples": 1161,
+        "p50_us": 2525.41,
+        "p95_us": 3146.01,
+        "p99_us": 3450.37
+      },
+      "leaked_queues": [],
+      "scope_observed": true,
+      "settled_scope_samples": 2,
+      "drain_unacked": 0,
+      "pass": true,
+      "rpc_queue_remaining_messages": 0
+    }
+  ],
+  "started": "2026-12-14T19:55:23+0800",
+  "broker_pids": [],
+  "pass": true,
+  "finished": "2026-12-14T19:55:37+0800"
+}

@@ -1,0 +1,113 @@
+# RabbitMQ regression runner
+
+Local broker: AMQP 127.0.0.1:5672; management HTTP 127.0.0.1:15672; AMQP uses guest/guest.
+Management credentials can be supplied independently through
+`RABBITMQ_MANAGEMENT_USER` and `RABBITMQ_MANAGEMENT_PASSWORD` (default guest/guest).
+Keep account values in the local environment, outside the repository.
+The runner requires management API access and never stops the broker. It only deletes
+its own uniquely named RPC queue. The test exchange is the built-in amq.topic.
+
+Build the Meson `test/rabbitmq_test/rabbitmq_test` target with the workspace build
+environment loaded and `ninja -j4`. Run:
+
+```
+python3 test/rabbitmq_test/run_tests.py builddir_release/test/rabbitmq_test/rabbitmq_test
+python3 test/rabbitmq_test/run_tests.py builddir_release/test/rabbitmq_test/rabbitmq_test --stress
+```
+
+The stress mode repeats the direct API test for approximately 20 minutes (10,000
+broadcasts and RPCs per iteration); it is an initial smoke workload, **not** the
+planned payload/concurrency/resource/latency matrix. Upper-layer graph integration,
+fault injection, broker unacked assertions, sanitizers and the full matrix remain
+required before acceptance. A network-denied preflight returns blocked, not passed.
+
+## Full pressure suite
+
+Build `test/rabbitmq_test/rabbitmq_bench`, then run with the management account in
+the environment:
+
+```
+python3 test/rabbitmq_test/run_bench.py builddir_release/test/rabbitmq_test/rabbitmq_bench --output /tmp/rabbitmq-pressure.json
+```
+
+The default suite runs approximately 20 minutes: warmups; 12 payload/concurrency
+configurations (64B/1KiB/64KiB, single and multiple producers/receivers); six rate
+steps (1k/s, 10k/s and unpaced); simultaneous broadcast and RPC processes for ten
+minutes. Each worker drains for up to 15 seconds, then holds connections open for
+six seconds (15 for the mixed soak) so management statistics can settle. `--quick` validates the runner,
+not the pressure suite.
+
+Publishers check only the local publish return status, without broker confirms
+or mandatory-return detection. Backpressure limits aggregate in-flight
+messages to 1 or 64. The rate is a target, not guaranteed throughput. Each process
+contains both sending and receiving components; the soak runs independent pub/sub
+and RPC processes concurrently. RPC's 16 logical clients share one reply queue
+and connection, matching RabbitMQComponent's locator multiplexing. Sequence and
+binary payload validation apply to every message. Broadcast counts deliveries to
+each subscriber; throughput counts input messages. RPC latency is request/reply
+round-trip; broadcast latency ends at subscriber callback. Latencies sample every
+64th delivery, retaining at most 65,536 recent samples, and include generation,
+publisher lock queueing and payload validation costs. They are sampled quantiles,
+not per-message exact quantiles or distributed-clock measurements.
+
+The runner samples worker and broker /proc CPU, RSS, FD and thread counts every
+two seconds, scopes channel unacked counters via the worker's socket peer ports,
+records the final observed unacked count, and checks that all observed anonymous
+queues disappear after process exit. It deletes only its unique named RPC queues.
+Broker CPU/resources include any unrelated local traffic and must be interpreted
+accordingly. Results are checkpointed after every configuration. No fixed
+throughput SLA is assumed. Passing requires complete delivery, correct payloads,
+no duplicate/gapped sequences, drained unacked and no observed queue leaks.
+
+If the execution environment hides the host broker's /proc, the runner falls back
+to management /api/nodes for broker memory, FD, sockets and Erlang-process counts;
+broker CPU is then unavailable. The first full run used a separate management
+sampler during the later soak stage; its JSON is attached separately, so it does
+not establish a broker resource baseline for the matrix or the entire soak.
+
+## Code layout
+
+- `RabbitMQBench.cpp`: `BenchmarkConfig` parses worker parameters; payload helpers
+  construct/validate messages; `LatencySamples` owns bounded samples; `main`
+  connects components, controls producers and emits the unchanged JSON result.
+- `run_bench.py`: `ManagementClient` handles HTTP; `workload_groups` defines the
+  matrix; `BenchmarkSuite` starts workers, samples owned resources, evaluates
+  cleanup and checkpoints results. Importing it does not start a test.
+- `run_tests.py`: reuses management authentication for direct API smoke tests.
+- `summarize_bench.py`: independently renders configuration, integrity and soak
+  resource sections; it does not connect to the broker.
+
+Earlier pressure reports under doc/20261214-rabbitmq-reliability/pressure* used
+confirms. Their throughput/latency numbers are historical, not measurements of
+the current local-status-only publisher.
+
+## Local publish failure regression
+
+On Linux build `test/rabbitmq_test/rabbitmq_publish_failure_test`, then run with
+management credentials in the environment:
+
+```
+python3 test/rabbitmq_test/run_tests.py builddir_release/test/rabbitmq_test/rabbitmq_publish_failure_test --publish-failure
+```
+
+The linker wrapper injects a socket-error return for one calling-thread publish,
+then uses the real local broker for subsequent sends. It checks all four exception
+policies for broadcast, RPC request and RPC final reply, including retries after
+failure. The runner cleans only the four uniquely named test RPC queues. The
+ordinary smoke test also checks that an absent RPC destination is accepted as a
+local send; it no longer expects an unroutable-message exception.
+
+To run the same complete 22-configuration matrix in approximately ten minutes,
+add `--duration-minutes 10` to the full-suite command. It uses 2-second warmups,
+8-second matrix cases, 12-second rate steps and a 240-second mixed soak, retaining
+all payloads, concurrency levels, windows, rate targets and acceptance checks.
+The default `--duration-minutes 20` keeps the original timings. Both budgets
+include fixed drain/settle/cleanup overhead; they are approximate wall times.
+`--quick` remains a two-case runner preflight, not the ten-minute suite.
+
+The worker accepts an optional final `settle_seconds` argument (default 6). The
+runner uses 15 for mixed soak in both full profiles: a long load can leave cached
+management channel counters nonzero beyond the original six-second window.
+All queue scopes must still be present when unacked is checked; closing a queue
+to get a zero count is never accepted. Actual broker ACK latency and management
+cache latency are not distinguished by these samples.
