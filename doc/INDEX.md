@@ -40,3 +40,4 @@
 - 2026-12-14：[RabbitMQ广播TTL优化](20261214-rabbitmq-reliability/README.md) — 默认不设置消息TTL，发布端ttl_ms可指定毫秒值，0禁用；真broker暂停消费2.2秒、多队列/显式过期/参数边界/hook/队列TTL及回归短压测通过。
 - 2026-12-14：[RabbitMQ 可靠性修复代码评审](20261214-rabbitmq-reliability/code-review.md) — `/code-review high` 评审 83d4419、22942ba，7 项发现（现已修复，见同日后续记录）：消费端移除不等待线程退出（UAF）、未交付消息 requeue=false 丢弃、RPC 路由删除竞态与异常泄漏、发布连接缓存被 ttl_ms 分裂、两处测试析构顺序；现有压测未覆盖对应路径。
 - 2026-12-14：[RabbitMQ评审F1–F7修复](20261214-rabbitmq-reliability/code-review.md#修复结果与验证2026-12-14) — 同步移除/importer stop、结算状态、RPC代次及异常清理、连接key和测试析构顺序；8项真实broker回归含ASan/UBSan通过，原始评审与验证限制保留。
+- 2026-12-14：[RabbitMQ评审修复后10分钟压测](20261214-rabbitmq-reliability/review-ten-minute/REPORT.md) — 565d280 release，实际10分8秒、22/22通过，966万发送/1808万投递，零损坏/重复/序号缺口；排空、队列清理和混合稳定性资源检查通过。

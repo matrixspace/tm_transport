@@ -194,3 +194,9 @@
 本机RabbitMQ 3.13.7，AMQP guest；管理账户从环境变量读取。ASAN_OPTIONS=detect_leaks=1:halt_on_error=1，UBSAN_OPTIONS=halt_on_error=1。执行命令及用例说明见[test README](../../test/rabbitmq_test/README.md#code-review-regressions)。
 
 8项运行全部通过：定点评审回归（普通/sanitized）、功能（普通/sanitized）、TTL、发送失败、短压测（普通/sanitized）。原始结果位于[review-fixes/](review-fixes/)。这里的sanitizer通过是所执行用例的结果，不是对所有可能退出交错的穷尽证明。
+
+## 后续10分钟全矩阵验证（2026-12-14）
+
+在修复版本565d280上执行release完整10分钟档位：21:24:27–21:34:35，10分8秒，22/22通过。总发送9,660,720条、投递18,075,690次，损坏/重复/序号缺口0，完整作用域排空及队列退出清理通过。4分钟混合稳定性进程FD/线程及末分钟RSS稳定。
+
+这是修复后对上节短压测的补充，不改变既有定点回归及sanitizer的范围说明；未重新执行20分钟档位。[报告与原始结果](review-ten-minute/REPORT.md)。
