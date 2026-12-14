@@ -2,6 +2,8 @@
 #include <tm_kit/transport/TLSConfigurationComponent.hpp>
 
 #include <thread>
+#include <charconv>
+#include <cstdint>
 #include <mutex>
 #include <atomic>
 #include <condition_variable>
@@ -272,6 +274,23 @@ namespace dev::cd606::tm::transport::rabbitmq
         };
         std::unordered_map<uint32_t, std::unique_ptr<OneExchangeSubscriptionConnection>> exchangeSubscriptionConnections_;
 
+        static std::optional<std::string> exchangeExpiration(ConnectionLocator const &locator)
+        {
+            auto value = locator.query("ttl_ms", "0");
+            std::uint64_t milliseconds = 0;
+            auto end = value.data() + value.size();
+            auto parsed = std::from_chars(value.data(), end, milliseconds);
+            // RabbitMQ 3.13 limits message expiry to ten years.
+            constexpr std::uint64_t maxTtlMilliseconds = 315360000000ULL;
+            if (parsed.ec != std::errc{} || parsed.ptr != end || milliseconds > maxTtlMilliseconds)
+                throw RabbitMQComponentException("RabbitMQ ttl_ms must be an integer between 0 and 315360000000");
+            // AMQP expiration=0 means immediate expiry, so omit the property
+            // entirely when the caller requests no publisher-imposed TTL.
+            if (milliseconds == 0)
+                return std::nullopt;
+            return std::to_string(milliseconds);
+        }
+
         class OnePublishingConnection {
             amqp_connection_state_t connection_;
             std::mutex mutex_;
@@ -312,12 +331,15 @@ namespace dev::cd606::tm::transport::rabbitmq
             {
                 amqp_destroy_connection(connection_);
             }
-            bool publishOnExchange(std::string const &exchange, basic::ByteDataWithTopic &&data)
+            bool publishOnExchange(std::string const &exchange, basic::ByteDataWithTopic &&data, std::optional<std::string> const &expiration)
             {
                 amqp_basic_properties_t props{};
-                props._flags = AMQP_BASIC_DELIVERY_MODE_FLAG | AMQP_BASIC_EXPIRATION_FLAG;
+                props._flags = AMQP_BASIC_DELIVERY_MODE_FLAG;
                 props.delivery_mode = AMQP_DELIVERY_NONPERSISTENT;
-                props.expiration = amqp_cstring_bytes("1000");
+                if (expiration) {
+                    props._flags |= AMQP_BASIC_EXPIRATION_FLAG;
+                    props.expiration = amqp_cstring_bytes(expiration->c_str());
+                }
                 return publish(exchange, data.topic, &props, data.content);
             }
             bool publishOnQueue(std::string const &queue, amqp_basic_properties_t *props, std::string const &message)
@@ -776,16 +798,17 @@ namespace dev::cd606::tm::transport::rabbitmq
         std::function<void(basic::ByteDataWithTopic &&)>
         getExchangePublisher(ConnectionLocator const &locator, std::optional<UserToWireHook> userToWireHook, TLSClientConfigurationComponent const *config)
         {
+            auto expiration = exchangeExpiration(locator);
             auto *conn = publishingConnection(locator, config);
             auto id = locator.identifier();
             if (userToWireHook) {
                 auto hook = userToWireHook->hook;
-                return [id, conn, hook](basic::ByteDataWithTopic &&data) {
+                return [id, conn, hook, expiration](basic::ByteDataWithTopic &&data) {
                     auto x = hook(basic::ByteData{std::move(data.content)});
-                    conn->publishOnExchange(id, {std::move(data.topic), std::move(x.content)});
+                    conn->publishOnExchange(id, {std::move(data.topic), std::move(x.content)}, expiration);
                 };
             } else {
-                return [id, conn](basic::ByteDataWithTopic &&data) { conn->publishOnExchange(id, std::move(data)); };
+                return [id, conn, expiration](basic::ByteDataWithTopic &&data) { conn->publishOnExchange(id, std::move(data), expiration); };
             }
         }
         std::function<void(basic::ByteDataWithID &&)> setRPCQueueClient(

@@ -52,6 +52,9 @@ namespace dev { namespace cd606 { namespace tm { namespace transport { namespace
                         std::function<void(basic::ByteDataWithTopic &&)> client,
                         std::optional<WireToUserHook> wireToUserHook = std::nullopt);
         void rabbitmq_removeExchangeSubscriptionClient(uint32_t);
+        // Publisher locator ttl_ms: omitted/0 means no message expiration;
+        // 1..315360000000 sets a per-message TTL in milliseconds. Broker queue
+        // TTL policies still apply. This option does not change RPC expiration.
         std::function<void(basic::ByteDataWithTopic &&)> rabbitmq_getExchangePublisher(ConnectionLocator const &locator, std::optional<UserToWireHook> userToWireHook = std::nullopt);
         //for RPC queues, the identifier in locator is the queue name
         std::function<void(basic::ByteDataWithID &&)> rabbitmq_setRPCQueueClient(ConnectionLocator const &locator,

@@ -122,3 +122,20 @@ ACK 仅表示交入数据流。发布成功仅表示本地发送未报错，不�
 - [完整报告](pressure-ten-minute/REPORT.md)含第一次失败、探针和最终结果；新参数和复现命令见测试README。两种完整档位只改变负载时长，均保留所有场景和判定标准。
 - 当前功能分支将相对develop基线4b44cc1保留一个最终提交，包含本次代码、测试和记录；最终提交号通过当前分支git log -1获取，避免在提交内容内自引用hash。生产组件源码与用户原版本完全一致。
 - 历史记录中的旧commit号作为阶段标识保留，可在本地备份分支backup/20261214-rabbitmq-before-squash追溯。没有修改develop/master，也未远程强推。主任务未覆盖的其他验证项仍保持原记录状态。
+
+## 广播TTL优化开始
+- 用户希望降低因慢消费者导致的消息过期；移除广播固定1秒TTL，新增发布端locator属性ttl_ms，默认/0不设置expiration，正整数指定毫秒数。RPC请求5000ms不变，函数签名不变，不新增confirm。
+- 与本机RabbitMQ 3.13.7官方rabbit_misc:check_expiry一致，正数上限315360000000ms（10年）；拒绝负数、空串、非纯数字、溢出和超范围。解析在建立发布连接之前进行，避免非法配置留下连接。
+- 官方TTL语义：expiration=0表示尽量立即投递，不是永不过期，因此ttl_ms=0通过不发送expiration属性实现；队列/策略TTL依然生效。来源：https://www.rabbitmq.com/docs/ttl 及 rabbitmq-server v3.13.7 rabbit_misc.erl / rabbit_basic.erl。
+- context7未找到rabbitmq-c，按仓库fallback要求由只读子agent核对官方basic_get/read_message调用顺序。验证将使用真实无消费者队列持有消息，覆盖快/慢队列、默认不失效、显式过期、hook、参数边界及队列TTL仍生效。
+
+### 广播TTL优化完成（2026-12-14）
+- `ttl_ms`只在getExchangePublisher创建发布函数时解析，默认/0不发送expiration，正数设置毫秒TTL；范围0..315360000000，符合本机3.13的十年上限，非法配置在连接建立前拒绝。每个发布函数捕获自己的TTL，支持hook；RPC请求TTL5000ms原样保留。
+- 默认语义从固定1秒改为不设置发布端TTL；需要旧行为应显式ttl_ms=1000。队列/策略TTL仍有效，不提供离线补发或持久订阅保证。
+- 生产代码定点修改，保留用户现有格式；公开签名、无confirm策略、ACK/线程生命周期不变。
+- release构建：source build-common/build-env-setting.sh后，ninja -j4构建rabbitmq_ttl_test、rabbitmq_test、rabbitmq_bench、rabbitmq_publish_failure_test均通过。
+- 真RabbitMQ 3.13.7（AMQP guest）TTL回归PASS：8个非法参数；快订阅者6/6；两个无消费者broker队列先ready=6，再等待2.2秒，各保留默认、零TTL、5000ms、最大值和hook消息，1000ms消息过期；检查expiration属性省略/内容/标准化；独立1000ms队列TTL仍让全部消息过期。
+- 功能回归100广播/100RPC PASS；发送失败注入4策略×3路径PASS；短压测两组PASS，广播27172发送/108688投递，RPC72408请求/回复，损坏/重复/缺口0，完整作用域unacked=0且队列清理通过。
+- [TTL结果](broadcast-ttl/TTL.json)、[功能结果](broadcast-ttl/FUNCTIONAL.json)、[失败注入](broadcast-ttl/FAILURES.json)、[短压测](broadcast-ttl/QUICK.json)归档。Python语法及git diff --check通过。本次未重跑10/20分钟完整压力测试，历史报告不改写为新TTL模式结果。
+- 使用说明和可复现命令在test/rabbitmq_test/README.md“Broadcast message TTL”；官方语义：https://www.rabbitmq.com/docs/ttl 。参考仓库待整体任务验证/推送流程后同步，本次在tm_transport头文件和测试README提供最新配置说明。
+- 本轮代码、测试和记录一起提交；分支fix/20261214-rabbitmq-reliability，提交通过git log -1 --grep='fix: make RabbitMQ broadcast TTL configurable'查找，避免为记录自引用hash额外拆分提交。

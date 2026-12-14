@@ -77,9 +77,10 @@ not establish a broker resource baseline for the matrix or the entire soak.
 - `summarize_bench.py`: independently renders configuration, integrity and soak
   resource sections; it does not connect to the broker.
 
-Earlier pressure reports under doc/20261214-rabbitmq-reliability/pressure* used
-confirms. Their throughput/latency numbers are historical, not measurements of
-the current local-status-only publisher.
+Historical reports in doc/20261214-rabbitmq-reliability/pressure/ and
+pressure-refactored/ used confirms. pressure-ten-minute/ used local send checks
+with the old fixed one-second TTL. Those are historical measurements, not full
+pressure validation of the current default with no publisher-imposed TTL.
 
 ## Local publish failure regression
 
@@ -111,3 +112,52 @@ management channel counters nonzero beyond the original six-second window.
 All queue scopes must still be present when unacked is checked; closing a queue
 to get a zero count is never accepted. Actual broker ACK latency and management
 cache latency are not distinguished by these samples.
+
+## Broadcast message TTL
+
+The publisher locator accepts `ttl_ms` (milliseconds):
+
+| Value | Behavior |
+|---|---|
+| omitted or `0` | Do not send the AMQP expiration property (default). |
+| `1` through `315360000000` | Send the specified per-message TTL. |
+| empty, negative, non-integer, overflow or out of range | Throw a configuration error before creating a publishing connection. |
+
+Examples of high-level transport channels:
+
+```
+rabbitmq://127.0.0.1::guest:guest:amq.topic
+rabbitmq://127.0.0.1::guest:guest:amq.topic[ttl_ms=60000]
+rabbitmq://127.0.0.1::guest:guest:amq.topic[ttl_ms=1000]
+```
+
+**Default behavior changed:** broadcasts previously always had a one-second TTL.
+The default now avoids publisher-imposed expiration during slow consumption.
+Use `ttl_ms=1000` to retain the previous behavior. Set it on the publishing
+locator; putting it on a subscription does not change incoming message TTL.
+The setting is captured by each publishing function and also works with outbound
+hooks. Public function signatures are unchanged. RPC requests retain their
+existing 5000ms expiration.
+
+`ttl_ms=0` omits the property; it does not send AMQP expiration `"0"`, which would
+request immediate expiry. Broker queue TTL/policies still apply, and a shorter
+queue TTL can expire a message even when this setting is disabled. Disabling
+expiry does not provide durable/offline subscriptions: queues are still temporary,
+and a slow consumer can accumulate messages. The supported positive upper bound
+matches [RabbitMQ 3.13's ten-year limit](https://github.com/rabbitmq/rabbitmq-server/blob/v3.13.7/deps/rabbit_common/src/rabbit_misc.erl#L1033-L1040).
+
+Build `test/rabbitmq_test/rabbitmq_ttl_test`, then run with management credentials
+in the environment:
+
+```
+python3 test/rabbitmq_test/run_tests.py builddir_release/test/rabbitmq_test/rabbitmq_ttl_test --ttl
+```
+
+The real broker test binds two queues without consumers and waits until all
+messages are ready before delaying consumption by 2.2 seconds. A fast component
+subscriber receives the same publications immediately. It checks default/zero
+retention, explicit expiry, longer TTL and wire headers, outbound hooks,
+normalization, maximum/invalid values, and independent queue-level TTL. It does
+not use a slow callback as evidence of waiting in the broker, since messages may
+already have been prefetched into the client. All test queues are exclusive and
+removed when their connections close.

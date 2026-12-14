@@ -12,3 +12,5 @@ if build_machine.system() == 'linux'
         include_directories: inc, dependencies: common_deps, link_with: rabbit_test_lib,
         link_args: ['-Wl,--wrap=amqp_basic_publish'], install: false)
 endif
+executable('rabbitmq_ttl_test', 'RabbitMQTTLTest.cpp', include_directories: inc,
+    dependencies: common_deps, link_with: rabbit_test_lib, install: false)
