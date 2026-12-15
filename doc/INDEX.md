@@ -41,3 +41,5 @@
 - 2026-12-14：[RabbitMQ 可靠性修复代码评审](20261214-rabbitmq-reliability/code-review.md) — `/code-review high` 评审 83d4419、22942ba，7 项发现（现已修复，见同日后续记录）：消费端移除不等待线程退出（UAF）、未交付消息 requeue=false 丢弃、RPC 路由删除竞态与异常泄漏、发布连接缓存被 ttl_ms 分裂、两处测试析构顺序；现有压测未覆盖对应路径。
 - 2026-12-14：[RabbitMQ评审F1–F7修复](20261214-rabbitmq-reliability/code-review.md#修复结果与验证2026-12-14) — 同步移除/importer stop、结算状态、RPC代次及异常清理、连接key和测试析构顺序；8项真实broker回归含ASan/UBSan通过，原始评审与验证限制保留。
 - 2026-12-14：[RabbitMQ评审修复后10分钟压测](20261214-rabbitmq-reliability/review-ten-minute/REPORT.md) — 565d280 release，实际10分8秒、22/22通过，966万发送/1808万投递，零损坏/重复/序号缺口；排空、队列清理和混合稳定性资源检查通过。
+
+- [固定 Boost.Interprocess segment_manager ABI](20261215-boost-interprocess-segment-manager-abi/README.md) — 2026-12-15 完成：Boost 1.87 起 `segment_manager` 换新实现（ABI 2，布局与 1.86 及更早不兼容），而共享内存链把 `segment_manager` 放在共享段里，跨进程必须统一。tm_transport 用 `add_global_arguments` 给自身全部目标加 `-DBOOST_INTERPROCESS_SEGMENT_MANAGER_ABI=1`，并经 `pkg.generate(extra_cflags)` 写进 `tm_kit_transport.pc` 传播给下游；头文件另加 `#ifndef` 兜底，并在宏最终不为 1 时 `#error`（含"先包含 boost 头"的情况）。验证：release 全量重编 71/71 编译单元带宏、pkg-config 展开含宏、跨进程 writer/reader 读写一致；反向测试显示 ABI 2 读端 attach ABI 1 段时静默读到空链。**升级注意：旧共享段需删除重建。**

@@ -1,6 +1,18 @@
 #ifndef TM_KIT_TRANSPORT_LOCK_FREE_IN_BOOST_SHARED_MEMORY_SHARED_CHAIN_HPP_
 #define TM_KIT_TRANSPORT_LOCK_FREE_IN_BOOST_SHARED_MEMORY_SHARED_CHAIN_HPP_
 
+//Boost 1.87 replaced the Boost.Interprocess segment_manager with a new
+//implementation that has a different memory layout inside the shared memory
+//segment (ABI 2, which is the default). Since this file keeps a
+//segment_manager inside shared memory, every process attaching to the same
+//segment has to use the same layout, so the pre-1.87 ABI (1) is pinned here.
+//The build system already passes this macro (it is also exported through
+//tm_kit_transport.pc); this fallback covers consumers that include the header
+//without going through pkg-config.
+#ifndef BOOST_INTERPROCESS_SEGMENT_MANAGER_ABI
+#define BOOST_INTERPROCESS_SEGMENT_MANAGER_ABI 1
+#endif
+
 #include <tm_kit/basic/simple_shared_chain/ChainReader.hpp>
 #include <tm_kit/basic/simple_shared_chain/ChainWriter.hpp>
 #include <tm_kit/basic/ByteData.hpp>
@@ -13,10 +25,20 @@
 #else
 #include <boost/interprocess/managed_shared_memory.hpp>
 #endif
+#include <boost/version.hpp>
 #include <boost/interprocess/sync/named_mutex.hpp>
 #include <boost/interprocess/sync/interprocess_condition.hpp>
 #include <boost/interprocess/sync/interprocess_mutex.hpp>
 #include <boost/date_time/posix_time/posix_time.hpp>
+
+//The fallback above only helps when this header is the first one to touch
+//Boost.Interprocess. If boost's own headers were included earlier they have
+//already applied their default (ABI 2), and #ifndef above cannot undo it, so
+//the resulting layout would silently disagree with every other tm_kit process.
+//Fail the build instead of corrupting the shared chain at run time.
+#if (BOOST_VERSION >= 108700) && (BOOST_INTERPROCESS_SEGMENT_MANAGER_ABI != 1)
+#error "tm_kit shared memory chains require BOOST_INTERPROCESS_SEGMENT_MANAGER_ABI=1: Boost 1.87 changed the segment_manager layout, and every process sharing the chain must use the pre-1.87 ABI. Make sure the tm_kit build flags (for example the Cflags of tm_kit_transport.pc) are applied to this translation unit, and include tm_kit headers before any other Boost.Interprocess header."
+#endif
 
 namespace dev { namespace cd606 { namespace tm { namespace transport { namespace lock_free_in_memory_shared_chain {
     struct SharedMemoryChainComponent {};

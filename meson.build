@@ -3,6 +3,17 @@ project('TM kit transport', 'cpp', default_options: ['cpp_std=c++17', 'warning_l
 inc = include_directories('.', 'external/certify/include')
 thread_dep = dependency('threads')
 boost_dep = dependency('boost')
+
+#Boost 1.87 changed the segment_manager layout of Boost.Interprocess in an
+#ABI-breaking way (the new implementation is ABI 2 and is the default). The
+#shared memory chain component stores a segment_manager in the shared memory
+#segment, so every process attaching to the same segment must agree on this
+#layout. TM kit therefore pins the pre-1.87 ABI (1) everywhere: for its own
+#targets here, and for any consumer of tm_kit_transport through the
+#"-DBOOST_INTERPROCESS_SEGMENT_MANAGER_ABI=1" entry exported in the generated
+#pkg-config file (see src/meson.build).
+boost_interprocess_abi_cflags = ['-DBOOST_INTERPROCESS_SEGMENT_MANAGER_ABI=1']
+add_global_arguments(boost_interprocess_abi_cflags, language: 'cpp')
 rabbitmq_dep = dependency('librabbitmq')
 zmq_dep = [dependency('libzmq'), dependency('cppzmq')]
 redis_dep = [dependency('hiredis'), dependency('hiredis_ssl', required: false)]
