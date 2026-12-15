@@ -34,11 +34,15 @@ aeron_ipc_pc_cflags = []
 if build_aeron_ipc
     aeron_ipc_pc_cflags = ['-DTM_KIT_TRANSPORT_AERON_IPC=1']
 endif
+#Exported to the pkg-config file so that every program linking tm_kit_transport
+#compiles against the same Boost.Interprocess segment_manager ABI as the
+#library itself (see meson.build for the rationale).
+tm_transport_pc_cflags = aeron_ipc_pc_cflags + boost_interprocess_abi_cflags
 if get_option('buildtype') == 'debug'
       tm_transport_lib_debug = static_library('tm_kit_transport_debug', tm_transport_sources, include_directories: inc, dependencies: common_deps, install: true)
-      pkg.generate(tm_transport_lib_debug, extra_cflags: aeron_ipc_pc_cflags)
+      pkg.generate(tm_transport_lib_debug, extra_cflags: tm_transport_pc_cflags)
 else
       tm_transport_lib = static_library('tm_kit_transport', tm_transport_sources, include_directories: inc, dependencies: common_deps, install: true)
-      pkg.generate(tm_transport_lib, extra_cflags: aeron_ipc_pc_cflags)
+      pkg.generate(tm_transport_lib, extra_cflags: tm_transport_pc_cflags)
 endif
 
